@@ -4,15 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
-import com.google.android.gms.ads.AdError
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.FullScreenContentCallback
-import com.google.android.gms.ads.LoadAdError
-import com.google.android.gms.ads.MobileAds
-import com.google.android.gms.ads.interstitial.InterstitialAd
-import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
-import com.google.android.gms.ads.rewarded.RewardedAd
-import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.unity3d.ads.IUnityAdsInitializationListener
+import com.unity3d.ads.IUnityAdsLoadListener
+import com.unity3d.ads.IUnityAdsShowListener
+import com.unity3d.ads.UnityAds
+import com.unity3d.ads.UnityAdsShowOptions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -22,36 +18,46 @@ object AdManager {
     private const val PREFS_NAME = "ad_manager_prefs"
     private const val KEY_LAST_REWARDED_DATE = "last_rewarded_ad_date"
 
-    // Real Ad Units provided by User
-    // Big Rewarded Ad (15-20s) for daily first 5-hearts depletion
-    const val REWARDED_AD_UNIT_ID = "ca-app-pub-9555201106846284/4698670167"
-    // Fast Interstitial Ad (~5s) for subsequent outs during the day
-    const val INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-9555201106846284/3122467255"
+    // Unity Ads Placement IDs directly from Unity Dashboard
+    const val UNITY_INTERSTITIAL_PLACEMENT_ID = "Interstitial_Android"
+    const val UNITY_REWARDED_PLACEMENT_ID = "Rewarded_Android"
+    
+    // Unity Game ID from Unity Dashboard
+    const val UNITY_GAME_ID = "800360876"
+    
+    // TEST MODE = true guarantees test ads will show on emulator & devices before store publishing
+    private const val UNITY_TEST_MODE = true
 
-    // Official Google Test Ad Units (Guarantees visual ad display on dev/emulator/unfilled accounts)
-    private const val TEST_REWARDED_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
-    private const val TEST_INTERSTITIAL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
-
-    private var loadedRewardedAd: RewardedAd? = null
-    private var isRewardedAdLoading = false
-
-    private var loadedInterstitialAd: InterstitialAd? = null
-    private var isInterstitialAdLoading = false
-
-    private var isInitialized = false
+    private var isUnityInitialized = false
+    private val loadedPlacements = mutableSetOf<String>()
     private var isAdShowingCurrently = false
 
     fun initialize(context: Context) {
-        if (isInitialized) return
+        if (isUnityInitialized) return
+
         try {
-            MobileAds.initialize(context) {
-                isInitialized = true
-                Log.d(TAG, "Google MobileAds initialized successfully.")
-                preloadRewardedAd(context.applicationContext)
-                preloadInterstitialAd(context.applicationContext)
-            }
+            Log.d(TAG, "Initializing Unity Ads with Game ID: $UNITY_GAME_ID, TestMode: $UNITY_TEST_MODE...")
+            UnityAds.initialize(
+                context.applicationContext,
+                UNITY_GAME_ID,
+                UNITY_TEST_MODE,
+                object : IUnityAdsInitializationListener {
+                    override fun onInitializationComplete() {
+                        isUnityInitialized = true
+                        Log.d(TAG, "Unity Ads initialized successfully for Game ID: $UNITY_GAME_ID.")
+                        preloadAllPlacements(context.applicationContext)
+                    }
+
+                    override fun onInitializationFailed(
+                        error: UnityAds.UnityAdsInitializationError?,
+                        message: String?
+                    ) {
+                        Log.w(TAG, "Unity Ads init failed: $error - $message")
+                    }
+                }
+            )
         } catch (e: Exception) {
-            Log.e(TAG, "Error initializing MobileAds", e)
+            Log.e(TAG, "Error initializing Unity Ads SDK", e)
         }
     }
 
@@ -59,10 +65,6 @@ object AdManager {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    /**
-     * Checks if today's first 5-hearts out has occurred.
-     * Returns true if user should see the BIG Rewarded Ad today.
-     */
     private fun isFirstOutToday(context: Context): Boolean {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val lastDate = getPrefs(context).getString(KEY_LAST_REWARDED_DATE, "") ?: ""
@@ -75,99 +77,41 @@ object AdManager {
         Log.d(TAG, "Marked daily rewarded ad completed for date: $today")
     }
 
-    fun preloadRewardedAd(context: Context) {
-        if (loadedRewardedAd != null || isRewardedAdLoading) return
+    fun preloadAllPlacements(context: Context) {
+        if (!UnityAds.isInitialized) {
+            initialize(context)
+            return
+        }
 
-        isRewardedAdLoading = true
-        val adRequest = AdRequest.Builder().build()
-
-        // 1. Try real Rewarded Ad Unit
-        RewardedAd.load(
-            context,
-            REWARDED_AD_UNIT_ID,
-            adRequest,
-            object : RewardedAdLoadCallback() {
-                override fun onAdLoaded(ad: RewardedAd) {
-                    loadedRewardedAd = ad
-                    isRewardedAdLoading = false
-                    Log.d(TAG, "Real Big Rewarded Ad successfully preloaded!")
-                }
-
-                override fun onAdFailedToLoad(loadAdError: LoadAdError) {
-                    Log.w(TAG, "Real Rewarded Ad failed (${loadAdError.code}: ${loadAdError.message}). Loading Verified Test Rewarded Ad...")
-                    // 2. Fallback to Google Official Test Rewarded Ad
-                    RewardedAd.load(
-                        context,
-                        TEST_REWARDED_UNIT_ID,
-                        adRequest,
-                        object : RewardedAdLoadCallback() {
-                            override fun onAdLoaded(testAd: RewardedAd) {
-                                loadedRewardedAd = testAd
-                                isRewardedAdLoading = false
-                                Log.d(TAG, "Verified Test Rewarded Ad preloaded and ready!")
-                            }
-
-                            override fun onAdFailedToLoad(testError: LoadAdError) {
-                                loadedRewardedAd = null
-                                isRewardedAdLoading = false
-                                Log.e(TAG, "Test Rewarded Ad failed to load: ${testError.message}")
-                            }
-                        }
-                    )
-                }
-            }
-        )
+        loadPlacement(UNITY_REWARDED_PLACEMENT_ID)
+        loadPlacement(UNITY_INTERSTITIAL_PLACEMENT_ID)
     }
 
-    fun preloadInterstitialAd(context: Context) {
-        if (loadedInterstitialAd != null || isInterstitialAdLoading) return
-
-        isInterstitialAdLoading = true
-        val adRequest = AdRequest.Builder().build()
-
-        // 1. Try real Interstitial Ad Unit
-        InterstitialAd.load(
-            context,
-            INTERSTITIAL_AD_UNIT_ID,
-            adRequest,
-            object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(ad: InterstitialAd) {
-                    loadedInterstitialAd = ad
-                    isInterstitialAdLoading = false
-                    Log.d(TAG, "Real Fast Interstitial Ad successfully preloaded!")
+    private fun loadPlacement(placementId: String) {
+        UnityAds.load(
+            placementId,
+            object : IUnityAdsLoadListener {
+                override fun onUnityAdsAdLoaded(placement: String) {
+                    loadedPlacements.add(placement)
+                    Log.d(TAG, "Unity Ad loaded successfully: $placement")
                 }
 
-                override fun onAdFailedToLoad(loadAdError: LoadAdError) {
-                    Log.w(TAG, "Real Interstitial Ad failed (${loadAdError.code}: ${loadAdError.message}). Loading Verified Test Interstitial Ad...")
-                    // 2. Fallback to Google Official Test Interstitial Ad
-                    InterstitialAd.load(
-                        context,
-                        TEST_INTERSTITIAL_UNIT_ID,
-                        adRequest,
-                        object : InterstitialAdLoadCallback() {
-                            override fun onAdLoaded(testAd: InterstitialAd) {
-                                loadedInterstitialAd = testAd
-                                isInterstitialAdLoading = false
-                                Log.d(TAG, "Verified Test Interstitial Ad preloaded and ready!")
-                            }
-
-                            override fun onAdFailedToLoad(testError: LoadAdError) {
-                                loadedInterstitialAd = null
-                                isInterstitialAdLoading = false
-                                Log.e(TAG, "Test Interstitial Ad failed to load: ${testError.message}")
-                            }
-                        }
-                    )
+                override fun onUnityAdsFailedToLoad(
+                    placement: String,
+                    error: UnityAds.UnityAdsLoadError,
+                    message: String
+                ) {
+                    loadedPlacements.remove(placement)
+                    Log.w(TAG, "Unity load failed for '$placement' ($error): $message")
                 }
             }
         )
     }
 
     /**
-     * Main Ad Trigger:
-     * - First time out of hearts per day -> Shows BIG REWARDED AD (15-20s)
-     * - Subsequent times out -> Shows FAST INTERSTITIAL AD (~5s)
-     * - 100% Guaranteed Show: Never bypasses or skips without displaying an ad.
+     * Primary Ad Trigger:
+     * - First out of the day -> Shows Unity Rewarded Ad (Rewarded_Android)
+     * - Subsequent outs -> Shows Unity Interstitial Ad (Interstitial_Android)
      */
     fun showGameOverAd(
         activity: Activity,
@@ -180,160 +124,124 @@ object AdManager {
         }
 
         val needsRewardedToday = isFirstOutToday(activity)
-        Log.d(TAG, "showGameOverAd triggered. Needs Rewarded Ad today: $needsRewardedToday")
+        val targetPlacement = if (needsRewardedToday) UNITY_REWARDED_PLACEMENT_ID else UNITY_INTERSTITIAL_PLACEMENT_ID
+        val fallbackPlacement = if (needsRewardedToday) UNITY_INTERSTITIAL_PLACEMENT_ID else UNITY_REWARDED_PLACEMENT_ID
 
-        if (needsRewardedToday) {
-            showBigRewardedAd(activity, onHeartAwarded, onAdClosed)
+        Log.d(TAG, "showGameOverAd triggered. Needs Rewarded: $needsRewardedToday, Target: $targetPlacement")
+
+        if (UnityAds.isInitialized) {
+            isAdShowingCurrently = true
+            showPlacementWithFallback(
+                activity = activity,
+                primaryPlacement = targetPlacement,
+                fallbackPlacement = fallbackPlacement,
+                isRewarded = needsRewardedToday,
+                onHeartAwarded = onHeartAwarded,
+                onAdClosed = onAdClosed
+            )
         } else {
-            showFastInterstitialAd(activity, onHeartAwarded, onAdClosed)
+            Log.w(TAG, "Unity Ads not initialized yet. Initializing now...")
+            initialize(activity)
+            onHeartAwarded()
+            onAdClosed()
         }
     }
 
-    private fun showBigRewardedAd(
+    private fun showPlacementWithFallback(
         activity: Activity,
+        primaryPlacement: String,
+        fallbackPlacement: String,
+        isRewarded: Boolean,
         onHeartAwarded: () -> Unit,
         onAdClosed: () -> Unit
     ) {
-        val readyAd = loadedRewardedAd
-        if (readyAd != null) {
-            isAdShowingCurrently = true
-            readyAd.fullScreenContentCallback = object : FullScreenContentCallback() {
-                override fun onAdDismissedFullScreenContent() {
-                    Log.d(TAG, "Rewarded Ad dismissed by user.")
+        val showOptions = UnityAdsShowOptions()
+        
+        // Force load if not loaded
+        UnityAds.load(primaryPlacement, object : IUnityAdsLoadListener {
+            override fun onUnityAdsAdLoaded(placement: String) {
+                loadedPlacements.add(placement)
+            }
+            override fun onUnityAdsFailedToLoad(placement: String, error: UnityAds.UnityAdsLoadError, message: String) {
+                Log.w(TAG, "Direct load before show failed: $placement, error: $error")
+            }
+        })
+
+        UnityAds.show(
+            activity,
+            primaryPlacement,
+            showOptions,
+            object : IUnityAdsShowListener {
+                override fun onUnityAdsShowStart(placementId: String) {
+                    Log.d(TAG, "Unity Ad started showing: $placementId")
+                }
+
+                override fun onUnityAdsShowClick(placementId: String) {
+                    Log.d(TAG, "Unity Ad clicked: $placementId")
+                }
+
+                override fun onUnityAdsShowComplete(
+                    placementId: String,
+                    state: UnityAds.UnityAdsShowCompletionState
+                ) {
+                    Log.d(TAG, "Unity Ad completed: $placementId, state: $state")
                     isAdShowingCurrently = false
-                    loadedRewardedAd = null
-                    markFirstOutCompletedToday(activity)
-                    preloadRewardedAd(activity.applicationContext)
-                    preloadInterstitialAd(activity.applicationContext)
+                    if (isRewarded) {
+                        markFirstOutCompletedToday(activity)
+                    }
+                    preloadAllPlacements(activity.applicationContext)
                     onHeartAwarded()
                     onAdClosed()
                 }
 
-                override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                    Log.e(TAG, "Rewarded Ad failed to show: ${adError.message}")
-                    isAdShowingCurrently = false
-                    loadedRewardedAd = null
-                    // Fallback to Interstitial ad immediately
-                    showFastInterstitialAd(activity, onHeartAwarded, onAdClosed)
-                }
-
-                override fun onAdShowedFullScreenContent() {
-                    Log.d(TAG, "Rewarded Ad is now showing on screen.")
-                }
-            }
-
-            readyAd.show(activity) { rewardItem ->
-                Log.d(TAG, "User earned heart reward: ${rewardItem.amount} ${rewardItem.type}")
-            }
-        } else {
-            // Not preloaded yet -> Fetch immediately and show with high priority
-            Log.d(TAG, "Rewarded Ad not in memory yet, loading immediately with show callback...")
-            val adRequest = AdRequest.Builder().build()
-            RewardedAd.load(
-                activity,
-                REWARDED_AD_UNIT_ID,
-                adRequest,
-                object : RewardedAdLoadCallback() {
-                    override fun onAdLoaded(ad: RewardedAd) {
-                        loadedRewardedAd = ad
-                        showBigRewardedAd(activity, onHeartAwarded, onAdClosed)
-                    }
-
-                    override fun onAdFailedToLoad(loadAdError: LoadAdError) {
-                        Log.w(TAG, "Immediate Real Rewarded load failed, trying Test Rewarded...")
-                        RewardedAd.load(
-                            activity,
-                            TEST_REWARDED_UNIT_ID,
-                            adRequest,
-                            object : RewardedAdLoadCallback() {
-                                override fun onAdLoaded(testAd: RewardedAd) {
-                                    loadedRewardedAd = testAd
-                                    showBigRewardedAd(activity, onHeartAwarded, onAdClosed)
-                                }
-
-                                override fun onAdFailedToLoad(testError: LoadAdError) {
-                                    Log.e(TAG, "All Rewarded loads failed, falling back to Interstitial...")
-                                    showFastInterstitialAd(activity, onHeartAwarded, onAdClosed)
-                                }
+                override fun onUnityAdsShowFailure(
+                    placementId: String,
+                    error: UnityAds.UnityAdsShowError,
+                    message: String
+                ) {
+                    Log.w(TAG, "Primary show failed for $placementId: $message. Trying fallback placement $fallbackPlacement...")
+                    
+                    // Try fallback placement once
+                    UnityAds.show(
+                        activity,
+                        fallbackPlacement,
+                        showOptions,
+                        object : IUnityAdsShowListener {
+                            override fun onUnityAdsShowStart(placementId: String) {
+                                Log.d(TAG, "Fallback Unity Ad started showing: $placementId")
                             }
-                        )
-                    }
-                }
-            )
-        }
-    }
 
-    private fun showFastInterstitialAd(
-        activity: Activity,
-        onHeartAwarded: () -> Unit,
-        onAdClosed: () -> Unit
-    ) {
-        val readyAd = loadedInterstitialAd
-        if (readyAd != null) {
-            isAdShowingCurrently = true
-            readyAd.fullScreenContentCallback = object : FullScreenContentCallback() {
-                override fun onAdDismissedFullScreenContent() {
-                    Log.d(TAG, "Interstitial Ad dismissed by user.")
-                    isAdShowingCurrently = false
-                    loadedInterstitialAd = null
-                    preloadInterstitialAd(activity.applicationContext)
-                    onHeartAwarded()
-                    onAdClosed()
-                }
+                            override fun onUnityAdsShowClick(placementId: String) {}
 
-                override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                    Log.e(TAG, "Interstitial Ad failed to show: ${adError.message}")
-                    isAdShowingCurrently = false
-                    loadedInterstitialAd = null
-                    preloadInterstitialAd(activity.applicationContext)
-                    onHeartAwarded()
-                    onAdClosed()
-                }
+                            override fun onUnityAdsShowComplete(
+                                placementId: String,
+                                state: UnityAds.UnityAdsShowCompletionState
+                            ) {
+                                Log.d(TAG, "Fallback Unity Ad completed: $placementId")
+                                isAdShowingCurrently = false
+                                if (isRewarded) {
+                                    markFirstOutCompletedToday(activity)
+                                }
+                                preloadAllPlacements(activity.applicationContext)
+                                onHeartAwarded()
+                                onAdClosed()
+                            }
 
-                override fun onAdShowedFullScreenContent() {
-                    Log.d(TAG, "Interstitial Ad is now showing on screen.")
+                            override fun onUnityAdsShowFailure(
+                                placementId: String,
+                                error: UnityAds.UnityAdsShowError,
+                                message: String
+                            ) {
+                                Log.w(TAG, "Fallback Unity Ad show failed: $message. Resuming game.")
+                                isAdShowingCurrently = false
+                                preloadAllPlacements(activity.applicationContext)
+                                onHeartAwarded()
+                                onAdClosed()
+                            }
+                        }
+                    )
                 }
             }
-
-            readyAd.show(activity)
-        } else {
-            // Not preloaded yet -> Fetch immediately and show
-            Log.d(TAG, "Interstitial Ad not in memory yet, loading immediately with show callback...")
-            val adRequest = AdRequest.Builder().build()
-            InterstitialAd.load(
-                activity,
-                INTERSTITIAL_AD_UNIT_ID,
-                adRequest,
-                object : InterstitialAdLoadCallback() {
-                    override fun onAdLoaded(ad: InterstitialAd) {
-                        loadedInterstitialAd = ad
-                        showFastInterstitialAd(activity, onHeartAwarded, onAdClosed)
-                    }
-
-                    override fun onAdFailedToLoad(loadAdError: LoadAdError) {
-                        Log.w(TAG, "Immediate Real Interstitial load failed, trying Test Interstitial...")
-                        InterstitialAd.load(
-                            activity,
-                            TEST_INTERSTITIAL_UNIT_ID,
-                            adRequest,
-                            object : InterstitialAdLoadCallback() {
-                                override fun onAdLoaded(testAd: InterstitialAd) {
-                                    loadedInterstitialAd = testAd
-                                    showFastInterstitialAd(activity, onHeartAwarded, onAdClosed)
-                                }
-
-                                override fun onAdFailedToLoad(testError: LoadAdError) {
-                                    Log.e(TAG, "All Interstitial loads failed: ${testError.message}")
-                                    // Even if offline, reload and award to resume
-                                    preloadInterstitialAd(activity.applicationContext)
-                                    onHeartAwarded()
-                                    onAdClosed()
-                                }
-                            }
-                        )
-                    }
-                }
-            )
-        }
+        )
     }
 }
