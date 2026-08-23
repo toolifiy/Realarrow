@@ -70,6 +70,9 @@ import androidx.compose.ui.zIndex
 import com.example.model.ArrowSkin
 import com.example.ui.components.ArrowGameCanvas
 import com.example.ui.components.VibrantGoldenCoin
+import com.example.ui.components.InternetRequiredOverlay
+import com.example.util.NetworkObserver
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.util.Locale
@@ -100,11 +103,13 @@ fun GameScreen(
     onBackToHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val view = LocalView.current
     var liveElapsedMs by remember { mutableLongStateOf(0L) }
     var showExitConfirmation by remember { mutableStateOf(false) }
     var isTimeout by remember { mutableStateOf(false) }
     var timerResetTrigger by remember { mutableStateOf(0) }
+    var showNoInternetDialog by remember { mutableStateOf(false) }
 
     // Fast real-time live timer loop ticking every ~16ms while the arrow is waiting for tap
     LaunchedEffect(isArrowVisible, timerResetTrigger) {
@@ -439,8 +444,12 @@ fun GameScreen(
                     val passed = (System.currentTimeMillis() - startTime) / 1000f
                     countdownValue = (1.3f - passed).coerceAtLeast(0f)
                 }
-                // When 1.3s completes -> Automatically trigger ad flow
-                onAdTriggered()
+                // When 1.3s completes -> Check internet before triggering ad flow
+                if (NetworkObserver.isCurrentlyConnected(context)) {
+                    onAdTriggered()
+                } else {
+                    showNoInternetDialog = true
+                }
             }
 
             Box(
@@ -657,6 +666,17 @@ fun GameScreen(
                 }
             }
         }
+
+        // 8. No Internet Connection Guard Overlay
+        InternetRequiredOverlay(
+            isVisible = showNoInternetDialog,
+            onRetry = {
+                if (NetworkObserver.isCurrentlyConnected(context)) {
+                    showNoInternetDialog = false
+                    onAdTriggered()
+                }
+            }
+        )
     }
 }
 

@@ -66,6 +66,9 @@ import com.example.model.ArrowMission
 import com.example.ui.components.SettingsDialog
 import com.example.ui.components.MissionsDialog
 import com.example.ui.components.VibrantGoldenCoin
+import com.example.ui.components.InternetRequiredOverlay
+import com.example.util.NetworkObserver
+import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 
 @Composable
@@ -100,9 +103,11 @@ fun HomeScreen(
     onOpenShop: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val view = LocalView.current
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showMissionsDialog by remember { mutableStateOf(false) }
+    var showNoInternetDialog by remember { mutableStateOf(false) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "home_arrow_spin")
     val rotationDeg by infiniteTransition.animateFloat(
@@ -514,7 +519,11 @@ fun HomeScreen(
                 Button(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        onStartGame()
+                        if (hearts <= 0 && !NetworkObserver.isCurrentlyConnected(context)) {
+                            showNoInternetDialog = true
+                        } else {
+                            onStartGame()
+                        }
                     },
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -660,6 +669,16 @@ fun HomeScreen(
                 onClaimMission(mission)
             } else {
                 onClaimMissionXp(mission.id, mission.xpReward)
+            }
+        }
+    )
+
+    InternetRequiredOverlay(
+        isVisible = showNoInternetDialog,
+        onRetry = {
+            if (NetworkObserver.isCurrentlyConnected(context)) {
+                showNoInternetDialog = false
+                onStartGame()
             }
         }
     )

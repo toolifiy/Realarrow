@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
 
         // Initialize Google AdMob SDK with user's Real Ad Unit
         com.example.util.AdManager.initialize(this)
+        com.example.util.NetworkObserver.init(this)
 
         // Enable Edge-to-Edge with dark status bar icons and navigation bar buttons for clean white background
         enableEdgeToEdge(
