@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
@@ -97,7 +98,7 @@ fun GameScreen(
     alignCenter: Boolean,
     showOutPopup: Boolean,
     onArrowSpawned: () -> Unit,
-    onAdTriggered: () -> Unit,
+    onRestartAfterOut: () -> Unit,
     onTipClicked: (reactionTimeMs: Long, tipOffset: Offset) -> Unit,
     onMissClicked: (touchOffset: Offset) -> Unit,
     onBackToHome: () -> Unit,
@@ -109,7 +110,6 @@ fun GameScreen(
     var showExitConfirmation by remember { mutableStateOf(false) }
     var isTimeout by remember { mutableStateOf(false) }
     var timerResetTrigger by remember { mutableStateOf(0) }
-    var showNoInternetDialog by remember { mutableStateOf(false) }
 
     // Fast real-time live timer loop ticking every ~16ms while the arrow is waiting for tap
     LaunchedEffect(isArrowVisible, timerResetTrigger) {
@@ -187,25 +187,27 @@ fun GameScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Hearts Badge (halka dark curved box)
+                    // Infinite Lives Badge (halka dark curved box)
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = Color(0xFF222226), // halka dark curved box
                         shadowElevation = 0.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "❤️",
-                                fontSize = 13.sp
+                            Icon(
+                                imageVector = Icons.Default.AllInclusive,
+                                contentDescription = "Infinite Lives",
+                                tint = Color(0xFFFF4081),
+                                modifier = Modifier.size(17.dp)
                             )
-                            Spacer(modifier = Modifier.width(3.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "$hearts/5",
-                                fontSize = if (isCompactScreen) 12.sp else 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = "∞",
+                                fontSize = if (isCompactScreen) 14.sp else 16.sp,
+                                fontWeight = FontWeight.Black,
                                 color = Color(0xFFFF4081) // Beautiful bright pink for high contrast on dark
                             )
                         }
@@ -444,12 +446,8 @@ fun GameScreen(
                     val passed = (System.currentTimeMillis() - startTime) / 1000f
                     countdownValue = (1.3f - passed).coerceAtLeast(0f)
                 }
-                // When 1.3s completes -> Check internet before triggering ad flow
-                if (NetworkObserver.isCurrentlyConnected(context)) {
-                    onAdTriggered()
-                } else {
-                    showNoInternetDialog = true
-                }
+                // When 1.3s completes -> Automatically restart game immediately
+                onRestartAfterOut()
             }
 
             Box(
@@ -542,7 +540,7 @@ fun GameScreen(
                         )
 
                         Text(
-                            text = "Watch an ad to continue playing...",
+                            text = "Restarting in a moment...",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = Color(0xFF888888),
@@ -666,17 +664,6 @@ fun GameScreen(
                 }
             }
         }
-
-        // 8. No Internet Connection Guard Overlay
-        InternetRequiredOverlay(
-            isVisible = showNoInternetDialog,
-            onRetry = {
-                if (NetworkObserver.isCurrentlyConnected(context)) {
-                    showNoInternetDialog = false
-                    onAdTriggered()
-                }
-            }
-        )
     }
 }
 

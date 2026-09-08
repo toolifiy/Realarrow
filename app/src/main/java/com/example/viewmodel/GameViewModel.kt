@@ -183,49 +183,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun onMissedTap(offset: Offset) {
         respawnJob?.cancel()
         soundManager.playMissFeedback()
+        soundManager.playGameOverSound() // Play the distinct crash sound
 
-        val currentHearts = repository.hearts.value
-        if (currentHearts > 0) {
-            // Deduct 1 Heart
-            repository.useHeart()
-            val remainingHearts = repository.hearts.value
-
-            if (remainingHearts <= 0) {
-                // Out of hearts completely (meaning mistake #5 occurred, hearts dropped to 0)
-                soundManager.playGameOverSound() // Play the 0.5s "dhidhid dhudhum tadak" crash sound!
-                _uiState.value = _uiState.value.copy(
-                    isArrowVisible = false,
-                    showReactionOverlay = false,
-                    showCoinPopup = false,
-                    showOutPopup = true
-                )
-            } else {
-                // Heart deducted, play the loud distinct wrong click warning buzzer!
-                soundManager.playWrongClick()
-                _uiState.value = _uiState.value.copy(
-                    isArrowVisible = false,
-                    showReactionOverlay = false,
-                    showCoinPopup = false,
-                    showBrokenHeartOverlay = true
-                )
-                respawnJob = viewModelScope.launch {
-                    delay(500L) // 0.5s broken heart display
-                    _uiState.value = _uiState.value.copy(
-                        isArrowVisible = true,
-                        showBrokenHeartOverlay = false
-                    )
-                }
-            }
-        } else {
-            // Out of hearts completely! Show the animated broken heart popup and play Game Over sound
-            soundManager.playGameOverSound()
-            _uiState.value = _uiState.value.copy(
-                isArrowVisible = false,
-                showReactionOverlay = false,
-                showCoinPopup = false,
-                showOutPopup = true
-            )
-        }
+        // In preview mode with infinite lives: Trigger out popup, which auto-restarts once countdown ends
+        _uiState.value = _uiState.value.copy(
+            isArrowVisible = false,
+            showReactionOverlay = false,
+            showCoinPopup = false,
+            showBrokenHeartOverlay = false,
+            showOutPopup = true
+        )
     }
 
     fun onTailHit(offset: Offset) {
@@ -236,13 +203,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(showOutPopup = false)
     }
 
-    fun onAdCompleted() {
-        // Watch ad completed -> Grant exactly 1 Heart!
-        repository.setHearts(1)
+    fun restartAfterOut() {
         _uiState.value = _uiState.value.copy(
             showOutPopup = false,
             isArrowVisible = true
         )
+    }
+
+    fun onAdCompleted() {
+        restartAfterOut()
     }
 
     fun buySkin(skin: ArrowSkin) {

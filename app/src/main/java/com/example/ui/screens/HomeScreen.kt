@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -107,7 +108,6 @@ fun HomeScreen(
     val view = LocalView.current
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showMissionsDialog by remember { mutableStateOf(false) }
-    var showNoInternetDialog by remember { mutableStateOf(false) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "home_arrow_spin")
     val rotationDeg by infiniteTransition.animateFloat(
@@ -185,7 +185,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Hearts Badge / Chip (halka dark curved box)
+                    // Infinite Lives Badge / Chip (halka dark curved box)
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = Color(0xFF222226), // halka dark curved box
@@ -193,18 +193,20 @@ fun HomeScreen(
                         modifier = Modifier.testTag("home_hearts_chip")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "❤️",
-                                fontSize = 13.sp
+                            Icon(
+                                imageVector = Icons.Default.AllInclusive,
+                                contentDescription = "Infinite Lives",
+                                tint = Color(0xFFFF4081),
+                                modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "$hearts/5",
-                                fontSize = if (isCompactScreen) 13.sp else 15.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = "∞",
+                                fontSize = if (isCompactScreen) 15.sp else 17.sp,
+                                fontWeight = FontWeight.Black,
                                 color = Color(0xFFFF4081) // Beautiful bright pink for high contrast on dark
                             )
                         }
@@ -519,11 +521,7 @@ fun HomeScreen(
                 Button(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        if (hearts <= 0 && !NetworkObserver.isCurrentlyConnected(context)) {
-                            showNoInternetDialog = true
-                        } else {
-                            onStartGame()
-                        }
+                        onStartGame()
                     },
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -669,16 +667,6 @@ fun HomeScreen(
                 onClaimMission(mission)
             } else {
                 onClaimMissionXp(mission.id, mission.xpReward)
-            }
-        }
-    )
-
-    InternetRequiredOverlay(
-        isVisible = showNoInternetDialog,
-        onRetry = {
-            if (NetworkObserver.isCurrentlyConnected(context)) {
-                showNoInternetDialog = false
-                onStartGame()
             }
         }
     )

@@ -41,8 +41,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Initialize Google AdMob SDK with user's Real Ad Unit
-        com.example.util.AdManager.initialize(this)
+        // AdManager is disabled for web preview / zero-ads mode
+        // com.example.util.AdManager.initialize(this)
         com.example.util.NetworkObserver.init(this)
 
         // Enable Edge-to-Edge with dark status bar icons and navigation bar buttons for clean white background
@@ -192,20 +192,8 @@ fun MainAppContent(
                         alignCenter = alignCenter,
                         showOutPopup = uiState.showOutPopup,
                         onArrowSpawned = { viewModel.onArrowSpawned() },
-                        onAdTriggered = {
-                            viewModel.dismissOutPopup()
-                            com.example.util.AdManager.showGameOverAd(
-                                activity = activity,
-                                onHeartAwarded = {
-                                    viewModel.onAdCompleted()
-                                },
-                                onAdClosed = {
-                                    // Ensure game resumes if reward was awarded or dismissed
-                                    if (viewModel.hearts.value <= 0) {
-                                        viewModel.onAdCompleted()
-                                    }
-                                }
-                            )
+                        onRestartAfterOut = {
+                            viewModel.restartAfterOut()
                         },
                         onTipClicked = { reactionTimeMs, tipOffset ->
                             viewModel.onTipHit(reactionTimeMs, tipOffset)
