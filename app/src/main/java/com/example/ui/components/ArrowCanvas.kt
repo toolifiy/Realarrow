@@ -252,35 +252,63 @@ fun DrawScope.drawSkinObject(
 
     if (showArrow) {
         if (arrowBitmap != null) {
-            val w1Angle = angleRad + Math.PI - wingAngleRad
-            val w2Angle = angleRad + Math.PI + wingAngleRad
-            val w1 = Offset(
-                (pos.tipX + headWingLengthPx * cos(w1Angle)).toFloat(),
-                (pos.tipY + headWingLengthPx * sin(w1Angle)).toFloat()
-            )
-            val w2 = Offset(
-                (pos.tipX + headWingLengthPx * cos(w2Angle)).toFloat(),
-                (pos.tipY + headWingLengthPx * sin(w2Angle)).toFloat()
-            )
-            // Exact same shaft, wings, and thickness as Classic Minimal across Home, Shop & Game
-            drawTexturedSegment(
-                bitmap = arrowBitmap,
-                start = Offset(pos.tailX, pos.tailY),
-                end = Offset(pos.tipX, pos.tipY),
-                thicknessPx = strokeWidthPx
-            )
-            drawTexturedSegment(
-                bitmap = arrowBitmap,
-                start = Offset(pos.tipX, pos.tipY),
-                end = w1,
-                thicknessPx = strokeWidthPx
-            )
-            drawTexturedSegment(
-                bitmap = arrowBitmap,
-                start = Offset(pos.tipX, pos.tipY),
-                end = w2,
-                thicknessPx = strokeWidthPx
-            )
+            if (skin.isFullArrowImage) {
+                // Draw the entire custom illustrated arrow PNG cleanly at its exact natural aspect ratio
+                val spanFraction = (skin.imageTipFraction - skin.imageTailFraction).coerceAtLeast(0.1f)
+                val targetSpanPx = pos.lengthPx * 1.18f
+                val drawW = targetSpanPx / spanFraction
+                val drawH = drawW * (arrowBitmap.height.toFloat() / arrowBitmap.width.toFloat())
+                val tipOffsetX = skin.imageTipFraction * drawW
+
+                translate(left = pos.tipX, top = pos.tipY) {
+                    rotate(degrees = pos.angleDeg, pivot = Offset.Zero) {
+                        drawImage(
+                            image = arrowBitmap,
+                            srcOffset = IntOffset.Zero,
+                            srcSize = IntSize(arrowBitmap.width, arrowBitmap.height),
+                            dstOffset = IntOffset(
+                                x = (-tipOffsetX).roundToInt(),
+                                y = (-drawH / 2f).roundToInt()
+                            ),
+                            dstSize = IntSize(
+                                width = drawW.roundToInt().coerceAtLeast(1),
+                                height = drawH.roundToInt().coerceAtLeast(1)
+                            ),
+                            filterQuality = FilterQuality.High
+                        )
+                    }
+                }
+            } else {
+                val w1Angle = angleRad + Math.PI - wingAngleRad
+                val w2Angle = angleRad + Math.PI + wingAngleRad
+                val w1 = Offset(
+                    (pos.tipX + headWingLengthPx * cos(w1Angle)).toFloat(),
+                    (pos.tipY + headWingLengthPx * sin(w1Angle)).toFloat()
+                )
+                val w2 = Offset(
+                    (pos.tipX + headWingLengthPx * cos(w2Angle)).toFloat(),
+                    (pos.tipY + headWingLengthPx * sin(w2Angle)).toFloat()
+                )
+                // Exact same shaft, wings, and thickness as Classic Minimal across Home, Shop & Game
+                drawTexturedSegment(
+                    bitmap = arrowBitmap,
+                    start = Offset(pos.tailX, pos.tailY),
+                    end = Offset(pos.tipX, pos.tipY),
+                    thicknessPx = strokeWidthPx
+                )
+                drawTexturedSegment(
+                    bitmap = arrowBitmap,
+                    start = Offset(pos.tipX, pos.tipY),
+                    end = w1,
+                    thicknessPx = strokeWidthPx
+                )
+                drawTexturedSegment(
+                    bitmap = arrowBitmap,
+                    start = Offset(pos.tipX, pos.tipY),
+                    end = w2,
+                    thicknessPx = strokeWidthPx
+                )
+            }
         } else when (skin.tailStyle) {
 
             // 1. CLASSIC SOLID (Original Clean Black Arrow)

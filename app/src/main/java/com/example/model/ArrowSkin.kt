@@ -72,7 +72,8 @@ data class ArrowSkin(
     val glowRadiusDp: Float = 18f,
     val imageResId: Int? = null,
     val imageTailFraction: Float = 0.023f,
-    val imageTipFraction: Float = 0.977f
+    val imageTipFraction: Float = 0.977f,
+    val isFullArrowImage: Boolean = false
 )
 
 object ArrowSkinCatalog {
@@ -201,6 +202,91 @@ object ArrowSkinCatalog {
         imageTipFraction = 0.977f
     )
 
+    val DRAGON_FANG = ArrowSkin(
+        id = "skin_dragon_fang",
+        name = "Dragon Fang",
+        description = "Obsidian dragon-rune shaft with forged ruby broadhead and blazing phoenix feathers.",
+        price = 1800,
+        strokeColor = Color(0xFFB71C1C),
+        tipGlowColor = Color(0xFFFF5252),
+        tipCenterColor = Color(0xFFFFD54F),
+        tailStyle = ArrowTailStyle.CLASSIC_SOLID,
+        strokeWidthDp = 16f,
+        headWingLengthDp = 75f,
+        imageResId = com.example.R.drawable.arrow_skin_dragon_fang,
+        imageTailFraction = 0.0092f,
+        imageTipFraction = 0.9901f,
+        isFullArrowImage = true
+    )
+
+    val CYBER_KATANA = ArrowSkin(
+        id = "skin_cyber_katana",
+        name = "Cyber Katana",
+        description = "Brushed gunmetal shaft with holographic cyan plasma blade and razor energy fins.",
+        price = 2100,
+        strokeColor = Color(0xFF00ACC1),
+        tipGlowColor = Color(0xFF00E5FF),
+        tipCenterColor = Color(0xFFE0F7FA),
+        tailStyle = ArrowTailStyle.CLASSIC_SOLID,
+        strokeWidthDp = 16f,
+        headWingLengthDp = 75f,
+        imageResId = com.example.R.drawable.arrow_skin_cyber_katana,
+        imageTailFraction = 0.0093f,
+        imageTipFraction = 0.9899f,
+        isFullArrowImage = true
+    )
+
+    val SAKURA_SPIRIT = ArrowSkin(
+        id = "skin_sakura_spirit",
+        name = "Sakura Spirit",
+        description = "Rose-gold lacquered arrow entwined with cherry blossoms and rose-quartz tip.",
+        price = 2400,
+        strokeColor = Color(0xFFAD1457),
+        tipGlowColor = Color(0xFFFF80AB),
+        tipCenterColor = Color(0xFFFCE4EC),
+        tailStyle = ArrowTailStyle.CLASSIC_SOLID,
+        strokeWidthDp = 16f,
+        headWingLengthDp = 75f,
+        imageResId = com.example.R.drawable.arrow_skin_sakura_spirit,
+        imageTailFraction = 0.0092f,
+        imageTipFraction = 0.9901f,
+        isFullArrowImage = true
+    )
+
+    val STORM_MJOLNIR = ArrowSkin(
+        id = "skin_storm_mjolnir",
+        name = "Storm Mjolnir",
+        description = "Titanium sapphire spear crackling with high-voltage cyan lightning and wing fins.",
+        price = 2800,
+        strokeColor = Color(0xFF1565C0),
+        tipGlowColor = Color(0xFF40C4FF),
+        tipCenterColor = Color(0xFFFFFFFF),
+        tailStyle = ArrowTailStyle.CLASSIC_SOLID,
+        strokeWidthDp = 16f,
+        headWingLengthDp = 75f,
+        imageResId = com.example.R.drawable.arrow_skin_storm_mjolnir,
+        imageTailFraction = 0.0092f,
+        imageTipFraction = 0.9900f,
+        isFullArrowImage = true
+    )
+
+    val VOID_SOVEREIGN = ArrowSkin(
+        id = "skin_void_sovereign",
+        name = "Void Sovereign",
+        description = "Mythic obsidian and 24K gold arrow powered by a pulsing violet void core.",
+        price = 3500,
+        strokeColor = Color(0xFF4A148C),
+        tipGlowColor = Color(0xFFE040FB),
+        tipCenterColor = Color(0xFFFFE57F),
+        tailStyle = ArrowTailStyle.CLASSIC_SOLID,
+        strokeWidthDp = 16f,
+        headWingLengthDp = 75f,
+        imageResId = com.example.R.drawable.arrow_skin_void_sovereign,
+        imageTailFraction = 0.0089f,
+        imageTipFraction = 0.9903f,
+        isFullArrowImage = true
+    )
+
     val allSkins: List<ArrowSkin> = listOf(
         CLASSIC,
         CYBER_CIRCUIT,
@@ -209,7 +295,12 @@ object ArrowSkinCatalog {
         MAGMA_FORGE,
         AMETHYST_CRYSTAL,
         FROST_GLACIER,
-        COSMIC_NEBULA
+        COSMIC_NEBULA,
+        DRAGON_FANG,
+        CYBER_KATANA,
+        SAKURA_SPIRIT,
+        STORM_MJOLNIR,
+        VOID_SOVEREIGN
     )
 
     fun getSkinById(id: String): ArrowSkin {

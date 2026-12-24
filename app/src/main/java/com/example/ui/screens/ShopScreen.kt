@@ -2,15 +2,22 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -77,7 +84,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.key
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
@@ -146,29 +155,13 @@ fun ShopScreen(
         val screenHeight = maxHeight
         val isCompactScreen = screenHeight < 640.dp
 
-        // Auto-sorted lists: Equipped -> First, Unlocked -> Second, Locked -> Third (by price)
-        val sortedArrowSkins = remember(unlockedSkinIds, equippedSkinId) {
-            ArrowSkinCatalog.allSkins.sortedWith(
-                compareBy<ArrowSkin> { skin ->
-                    when {
-                        skin.id == equippedSkinId -> 0
-                        unlockedSkinIds.contains(skin.id) -> 1
-                        else -> 2
-                    }
-                }.thenBy { it.price }
-            )
+        // Fixed stable order by price so skins never jump or disappear when bought or equipped
+        val sortedArrowSkins = remember {
+            ArrowSkinCatalog.allSkins.sortedBy { it.price }
         }
 
-        val sortedDotSkins = remember(unlockedDotIds, equippedDotId) {
-            DotSkinCatalog.allSkins.sortedWith(
-                compareBy<DotSkin> { dot ->
-                    when {
-                        dot.id == equippedDotId -> 0
-                        unlockedDotIds.contains(dot.id) -> 1
-                        else -> 2
-                    }
-                }.thenBy { it.price }
-            )
+        val sortedDotSkins = remember {
+            DotSkinCatalog.allSkins.sortedBy { it.price }
         }
 
         // Single full-screen scroll container so top bar, tabs, and preview box scroll with the items
@@ -363,29 +356,37 @@ fun ShopScreen(
                         // Dynamic list depending on the selected category tab
                         if (tab == ShopTab.ARROW) {
                             sortedArrowSkins.forEach { skin ->
-                                val isUnlocked = unlockedSkinIds.contains(skin.id)
-                                val isEquipped = equippedSkinId == skin.id
-                                val isSelected = previewSkin.id == skin.id
+                                key(skin.id) {
+                                    val isUnlocked = unlockedSkinIds.contains(skin.id)
+                                    val isEquipped = equippedSkinId == skin.id
+                                    val isSelected = previewSkin.id == skin.id
 
-                                SkinItemCard(
-                                    name = skin.name,
-                                    description = skin.description,
-                                    price = skin.price,
-                                    isUnlocked = isUnlocked,
-                                    isEquipped = isEquipped,
-                                    isSelected = isSelected,
-                                    userCoins = coins,
-                                    previewContent = {
-                                        SingleArrowStaticCanvas(
-                                            skin = skin,
-                                            angleDeg = -45f,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    },
-                                    onSelect = { previewSkin = skin },
-                                    onBuy = { onBuySkin(skin) },
-                                    onEquip = { onEquipSkin(skin.id) }
-                                )
+                                    SkinItemCard(
+                                        name = skin.name,
+                                        description = skin.description,
+                                        price = skin.price,
+                                        isUnlocked = isUnlocked,
+                                        isEquipped = isEquipped,
+                                        isSelected = isSelected,
+                                        userCoins = coins,
+                                        previewContent = {
+                                            SingleArrowStaticCanvas(
+                                                skin = skin,
+                                                angleDeg = -45f,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        },
+                                        onSelect = { previewSkin = skin },
+                                        onBuy = {
+                                            previewSkin = skin
+                                            onBuySkin(skin)
+                                        },
+                                        onEquip = {
+                                            previewSkin = skin
+                                            onEquipSkin(skin.id)
+                                        }
+                                    )
+                                }
                             }
 
                             if (sortedArrowSkins.size <= 1) {
@@ -402,28 +403,36 @@ fun ShopScreen(
                             }
                         } else {
                             sortedDotSkins.forEach { dot ->
-                                val isUnlocked = unlockedDotIds.contains(dot.id)
-                                val isEquipped = equippedDotId == dot.id
-                                val isSelected = previewDot.id == dot.id
+                                key(dot.id) {
+                                    val isUnlocked = unlockedDotIds.contains(dot.id)
+                                    val isEquipped = equippedDotId == dot.id
+                                    val isSelected = previewDot.id == dot.id
 
-                                SkinItemCard(
-                                    name = dot.name,
-                                    description = dot.description,
-                                    price = dot.price,
-                                    isUnlocked = isUnlocked,
-                                    isEquipped = isEquipped,
-                                    isSelected = isSelected,
-                                    userCoins = coins,
-                                    previewContent = {
-                                        SingleDotStaticCanvas(
-                                            dot = dot,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    },
-                                    onSelect = { previewDot = dot },
-                                    onBuy = { onBuyDot(dot) },
-                                    onEquip = { onEquipDot(dot.id) }
-                                )
+                                    SkinItemCard(
+                                        name = dot.name,
+                                        description = dot.description,
+                                        price = dot.price,
+                                        isUnlocked = isUnlocked,
+                                        isEquipped = isEquipped,
+                                        isSelected = isSelected,
+                                        userCoins = coins,
+                                        previewContent = {
+                                            SingleDotStaticCanvas(
+                                                dot = dot,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        },
+                                        onSelect = { previewDot = dot },
+                                        onBuy = {
+                                            previewDot = dot
+                                            onBuyDot(dot)
+                                        },
+                                        onEquip = {
+                                            previewDot = dot
+                                            onEquipDot(dot.id)
+                                        }
+                                    )
+                                }
                             }
 
                             if (sortedDotSkins.size <= 1) {
@@ -621,15 +630,95 @@ private fun SkinItemCard(
     onBuy: () -> Unit,
     onEquip: () -> Unit
 ) {
-    val borderColor = if (isSelected) Color(0xFF111111) else Color(0xFFE5E5EA)
+    val cardState = when {
+        isEquipped -> 2
+        isUnlocked -> 1
+        else -> 0
+    }
+    var previousUnlocked by remember { mutableStateOf(isUnlocked) }
+    var previousEquipped by remember { mutableStateOf(isEquipped) }
+    var flashActive by remember { mutableStateOf(false) }
+    val popScale = remember { Animatable(1f) }
+    val iconScale = remember { Animatable(1f) }
+
+    LaunchedEffect(isUnlocked, isEquipped) {
+        val justUnlocked = !previousUnlocked && isUnlocked
+        val justEquipped = !previousEquipped && isEquipped
+        previousUnlocked = isUnlocked
+        previousEquipped = isEquipped
+
+        if (justUnlocked || justEquipped) {
+            flashActive = true
+            popScale.snapTo(1f)
+            iconScale.snapTo(1f)
+            popScale.animateTo(
+                targetValue = 1.035f,
+                animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)
+            )
+            iconScale.animateTo(
+                targetValue = 1.14f,
+                animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing)
+            )
+            iconScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+            popScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+            kotlinx.coroutines.delay(180L)
+            flashActive = false
+        }
+    }
+
+    val targetBorderColor = when {
+        flashActive -> Color(0xFF00C853)
+        isSelected -> Color(0xFF111111)
+        else -> Color(0xFFE5E5EA)
+    }
+    val borderColor by animateColorAsState(
+        targetValue = targetBorderColor,
+        animationSpec = tween(durationMillis = 240),
+        label = "skin_card_border_color"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (flashActive || isSelected) 2.dp else 1.dp,
+        animationSpec = tween(durationMillis = 200),
+        label = "skin_card_border_width"
+    )
+    val cardElevation by animateDpAsState(
+        targetValue = when {
+            flashActive -> 8.dp
+            isSelected -> 4.dp
+            else -> 1.dp
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "skin_card_elevation"
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (flashActive) Color(0xFFF3FBF5) else Color.White,
+        animationSpec = tween(durationMillis = 240),
+        label = "skin_card_bg_color"
+    )
 
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 1.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
         modifier = Modifier
             .fillMaxWidth()
-            .border(if (isSelected) 2.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
+            .graphicsLayer {
+                scaleX = popScale.value
+                scaleY = popScale.value
+            }
+            .border(borderWidth, borderColor, RoundedCornerShape(16.dp))
             .clickable { onSelect() }
             .testTag("skin_item_card_$name")
     ) {
@@ -642,6 +731,10 @@ private fun SkinItemCard(
             Box(
                 modifier = Modifier
                     .size(56.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale.value
+                        scaleY = iconScale.value
+                    }
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFFF6F6F9)),
                 contentAlignment = Alignment.Center
@@ -659,100 +752,131 @@ private fun SkinItemCard(
                     color = Color(0xFF111111)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                if (isUnlocked) {
-                    Text(
-                        text = if (isEquipped) "Equipped" else "Unlocked",
-                        fontSize = 11.sp,
-                        color = Color(0xFF00C853),
-                        fontWeight = FontWeight.Bold
-                    )
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.MonetizationOn,
-                            contentDescription = null,
-                            tint = Color(0xFFFFB300),
-                            modifier = Modifier.size(14.dp)
+                AnimatedContent(
+                    targetState = cardState,
+                    transitionSpec = {
+                        (fadeIn(tween(200)) + slideInHorizontally(tween(200)) { 12 }) togetherWith
+                            (fadeOut(tween(150)) + slideOutHorizontally(tween(150)) { -12 })
+                    },
+                    label = "skin_status_text_anim"
+                ) { state ->
+                    when (state) {
+                        2 -> Text(
+                            text = "Equipped",
+                            fontSize = 11.sp,
+                            color = Color(0xFF00C853),
+                            fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "${com.example.util.FormatUtils.formatCoins(price)} Coins",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF444444)
+                        1 -> Text(
+                            text = "Unlocked",
+                            fontSize = 11.sp,
+                            color = Color(0xFF00C853),
+                            fontWeight = FontWeight.Bold
                         )
-                    }
-                }
-            }
-
-            // Equipped / Select triggers
-            when {
-                isEquipped -> {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFE8F5E9)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        else -> Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = Icons.Default.MonetizationOn,
                                 contentDescription = null,
-                                tint = Color(0xFF2E7D32),
+                                tint = Color(0xFFFFB300),
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "ACTIVE",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFF2E7D32)
+                                text = "${com.example.util.FormatUtils.formatCoins(price)} Coins",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF444444)
                             )
                         }
                     }
                 }
-                isUnlocked -> {
-                    Button(
-                        onClick = onEquip,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF111111)),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        modifier = Modifier.height(36.dp)
-                    ) {
-                        Text(
-                            text = "EQUIP",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+            }
+
+            // Animated Equipped / Equip / Buy button right in place
+            AnimatedContent(
+                targetState = cardState,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + scaleIn(
+                        initialScale = 0.78f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
                         )
+                    )) togetherWith (fadeOut(tween(140)) + scaleOut(
+                        targetScale = 0.8f,
+                        animationSpec = tween(140)
+                    ))
+                },
+                label = "skin_action_button_anim"
+            ) { state ->
+                when (state) {
+                    2 -> {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFE8F5E9)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = Color(0xFF2E7D32),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "ACTIVE",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF2E7D32)
+                                )
+                            }
+                        }
                     }
-                }
-                else -> {
-                    val canAfford = true
-                    Button(
-                        onClick = onBuy,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (canAfford) Color(0xFFFFB300) else Color(0xFFE0E0E0)
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(36.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (canAfford) Icons.Default.ShoppingCart else Icons.Default.Lock,
-                                contentDescription = null,
-                                tint = if (canAfford) Color.White else Color(0xFF888888),
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
+                    1 -> {
+                        Button(
+                            onClick = onEquip,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF111111)),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
                             Text(
-                                text = com.example.util.FormatUtils.formatCoins(price),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Black,
-                                color = if (canAfford) Color.White else Color(0xFF888888)
+                                text = "EQUIP",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
                             )
+                        }
+                    }
+                    else -> {
+                        val canAfford = true
+                        Button(
+                            onClick = onBuy,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (canAfford) Color(0xFFFFB300) else Color(0xFFE0E0E0)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (canAfford) Icons.Default.ShoppingCart else Icons.Default.Lock,
+                                    contentDescription = null,
+                                    tint = if (canAfford) Color.White else Color(0xFF888888),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = com.example.util.FormatUtils.formatCoins(price),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (canAfford) Color.White else Color(0xFF888888)
+                                )
+                            }
                         }
                     }
                 }
