@@ -50,11 +50,11 @@ object DotSkinCatalog {
     val CLASSIC = DotSkin(
         id = "dot_classic",
         name = "Classic Ruby Dot",
-        description = "High-contrast brilliant crimson target bullseye with vibrant outer glow.",
+        description = "Bold crimson orb wrapped in a crisp dark maroon rim with a breathing red glow.",
         price = 0,
-        centerColor = Color(0xFFFF5252),
-        glowColor = Color(0xFFFF1744),
-        accentColor = Color(0xFFFFFFFF),
+        centerColor = Color(0xFFFF2E3B),
+        glowColor = Color(0xFFFF1736),
+        accentColor = Color(0xFF8B000A),
         style = DotStyle.CLASSIC_TARGET,
         glowRadiusDp = 22f
     )

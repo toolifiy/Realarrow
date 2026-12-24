@@ -1807,9 +1807,37 @@ fun DrawScope.drawSkinObject(
 
         when (dotSkin.style) {
             com.example.model.DotStyle.CLASSIC_TARGET -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.45f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.85f), radius = coreRadiusPx * 1.4f, center = centerOffset)
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx, center = centerOffset)
+                val outerHaloR = glowRadiusPx * 1.48f
+                val orbR = coreRadiusPx * (1.42f + (tipPulseScale - 1f) * 0.25f)
+                val rimStroke = with(density) { 1.9.dp.toPx() }
+                // Soft radiant red outer glow matching user reference
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to dotSkin.glowColor.copy(alpha = 0.85f),
+                            0.46f to dotSkin.glowColor.copy(alpha = 0.55f),
+                            0.74f to dotSkin.glowColor.copy(alpha = 0.20f),
+                            1.0f to Color.Transparent
+                        ),
+                        center = centerOffset,
+                        radius = outerHaloR
+                    ),
+                    radius = outerHaloR,
+                    center = centerOffset
+                )
+                // Solid vivid scarlet/crimson orb core
+                drawCircle(
+                    color = dotSkin.centerColor,
+                    radius = orbR,
+                    center = centerOffset
+                )
+                // Crisp dark maroon rim ring
+                drawCircle(
+                    color = dotSkin.accentColor,
+                    radius = orbR,
+                    center = centerOffset,
+                    style = Stroke(width = rimStroke)
+                )
             }
             com.example.model.DotStyle.CROSSHAIR -> {
                 drawCircle(color = dotSkin.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)

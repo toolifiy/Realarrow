@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -95,6 +97,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.ArrowCollection
 import com.example.model.ArrowSkin
 import com.example.model.ArrowSkinCatalog
 import com.example.model.DotSkin
@@ -133,11 +136,8 @@ fun ShopScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val shopListState = rememberLazyListState()
-
-    LaunchedEffect(activeTab) {
-        shopListState.scrollToItem(0)
-    }
+    val arrowListState = rememberLazyListState()
+    val dotListState = rememberLazyListState()
 
     LaunchedEffect(message) {
         if (message != null) {
@@ -155,298 +155,476 @@ fun ShopScreen(
         val screenHeight = maxHeight
         val isCompactScreen = screenHeight < 640.dp
 
-        // Fixed stable order by price so skins never jump or disappear when bought or equipped
-        val sortedArrowSkins = remember {
-            ArrowSkinCatalog.allSkins.sortedBy { it.price }
+        // Fixed stable order by price within each 10-arrow collection (never jumps on buy/equip)
+        val classicArrowSkins = remember {
+            ArrowSkinCatalog.allSkins
+                .filter { it.collection == ArrowCollection.CLASSIC_SET }
+                .sortedBy { it.price }
+        }
+
+        val elementalArrowSkins = remember {
+            ArrowSkinCatalog.allSkins
+                .filter { it.collection == ArrowCollection.ELEMENTAL_SET }
+                .sortedBy { it.price }
+        }
+
+        val forgedArrowSkins = remember {
+            ArrowSkinCatalog.allSkins
+                .filter { it.collection == ArrowCollection.FORGED_SET }
+                .sortedBy { it.price }
+        }
+
+        val mythicArrowSkins = remember {
+            ArrowSkinCatalog.allSkins
+                .filter { it.collection == ArrowCollection.MYTHIC_SET }
+                .sortedBy { it.price }
         }
 
         val sortedDotSkins = remember {
             DotSkinCatalog.allSkins.sortedBy { it.price }
         }
 
-        // Single full-screen scroll container so top bar, tabs, and preview box scroll with the items
-        LazyColumn(
-            state = shopListState,
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 28.dp)
-        ) {
-            // Top Bar
-            item(key = "shop_top_bar") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+        // Fixed header + category tabs + pinned preview hero; only the skin list underneath scrolls
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top Bar (pinned)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.testTag("shop_back_button")
                 ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("shop_back_button")
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color(0xFF111111),
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+
+                Text(
+                    text = "VAULT SHOP",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.5.sp,
+                    color = Color(0xFF111111)
+                )
+
+                // Coin balance badge
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0x18000000)),
+                    shadowElevation = 2.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.example.ui.components.VibrantGoldenCoin(size = 18.dp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Default.AllInclusive,
+                            contentDescription = "Infinite Coins",
+                            tint = Color(0xFF111111),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            // Category Tabs (pinned)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Left Tab: Arrow Skins
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(if (isCompactScreen) 54.dp else 64.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (activeTab == ShopTab.ARROW) Color(0xFF111111) else Color.White)
+                        .border(
+                            width = 2.dp,
+                            color = if (activeTab == ShopTab.ARROW) Color(0xFF111111) else Color(0xFFE0E0E5),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .clickable { activeTab = ShopTab.ARROW }
+                        .testTag("arrow_tab_box"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color(0xFF111111),
-                            modifier = Modifier.size(26.dp)
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = if (activeTab == ShopTab.ARROW) Color.White else Color(0xFF666666),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "ARROW",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.sp,
+                            color = if (activeTab == ShopTab.ARROW) Color.White else Color(0xFF666666)
                         )
                     }
+                }
 
-                    Text(
-                        text = "VAULT SHOP",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.5.sp,
-                        color = Color(0xFF111111)
-                    )
-
-                    // Coin balance badge
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0x18000000)),
-                        shadowElevation = 2.dp
+                // Right Tab: Target Dot Skins
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(if (isCompactScreen) 54.dp else 64.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (activeTab == ShopTab.DOT) Color(0xFF111111) else Color.White)
+                        .border(
+                            width = 2.dp,
+                            color = if (activeTab == ShopTab.DOT) Color(0xFF111111) else Color(0xFFE0E0E5),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .clickable { activeTab = ShopTab.DOT }
+                        .testTag("dot_tab_box"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            com.example.ui.components.VibrantGoldenCoin(size = 18.dp)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.Default.AllInclusive,
-                                contentDescription = "Infinite Coins",
-                                tint = Color(0xFF111111),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.RadioButtonChecked,
+                            contentDescription = null,
+                            tint = if (activeTab == ShopTab.DOT) Color.White else Color(0xFF666666),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "TARGET DOT",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.8.sp,
+                            color = if (activeTab == ShopTab.DOT) Color.White else Color(0xFF666666)
+                        )
                     }
                 }
             }
 
-            // Category Tabs (Side-By-Side Two Big Elegant Selection Boxes)
-            // Left Box: ARROW, Right Box: DOT as requested by user!
-            item(key = "shop_category_tabs") {
-                Row(
+            // Pinned Hero Preview Banner with symmetric directional slide transition
+            AnimatedContent(
+                targetState = activeTab,
+                transitionSpec = {
+                    val forward = initialState == ShopTab.ARROW && targetState == ShopTab.DOT
+                    val slideIn = slideInHorizontally(
+                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                        initialOffsetX = { fullWidth -> if (forward) fullWidth else -fullWidth }
+                    ) + fadeIn(animationSpec = tween(durationMillis = 260))
+                    val slideOut = slideOutHorizontally(
+                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                        targetOffsetX = { fullWidth -> if (forward) -fullWidth else fullWidth }
+                    ) + fadeOut(animationSpec = tween(durationMillis = 220))
+                    ContentTransform(
+                        targetContentEnter = slideIn,
+                        initialContentExit = slideOut,
+                        targetContentZIndex = 1f,
+                        sizeTransform = SizeTransform(clip = true)
+                    )
+                },
+                label = "shop_hero_slide_transition"
+            ) { tab ->
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
                 ) {
-                    // Left Tab: Arrow Skins
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(68.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (activeTab == ShopTab.ARROW) Color(0xFF111111) else Color.White)
-                            .border(
-                                width = 2.dp,
-                                color = if (activeTab == ShopTab.ARROW) Color(0xFF111111) else Color(0xFFE0E0E5),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .clickable { activeTab = ShopTab.ARROW }
-                            .testTag("arrow_tab_box"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                tint = if (activeTab == ShopTab.ARROW) Color.White else Color(0xFF666666),
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "ARROW",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.sp,
-                                color = if (activeTab == ShopTab.ARROW) Color.White else Color(0xFF666666)
-                            )
-                        }
-                    }
-
-                    // Right Tab: Target Dot Skins
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(68.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (activeTab == ShopTab.DOT) Color(0xFF111111) else Color.White)
-                            .border(
-                                width = 2.dp,
-                                color = if (activeTab == ShopTab.DOT) Color(0xFF111111) else Color(0xFFE0E0E5),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .clickable { activeTab = ShopTab.DOT }
-                            .testTag("dot_tab_box"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.RadioButtonChecked,
-                                contentDescription = null,
-                                tint = if (activeTab == ShopTab.DOT) Color.White else Color(0xFF666666),
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "TARGET DOT",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 0.8.sp,
-                                color = if (activeTab == ShopTab.DOT) Color.White else Color(0xFF666666)
-                            )
-                        }
+                    if (tab == ShopTab.ARROW) {
+                        ArrowPreviewHero(skin = previewSkin, isCompact = isCompactScreen)
+                    } else {
+                        DotPreviewHero(dot = previewDot, isCompact = isCompactScreen)
                     }
                 }
             }
 
-            // Animated Tab Content (slides right-to-left for ARROW -> DOT, left-to-right for DOT -> ARROW)
-            item(key = "shop_animated_tab_content") {
-                AnimatedContent(
-                    targetState = activeTab,
-                    transitionSpec = {
-                        val slideRightToLeft = targetState == ShopTab.DOT
-                        val enterOffset: (Int) -> Int = { width -> if (slideRightToLeft) width else -width }
-                        val exitOffset: (Int) -> Int = { width -> if (slideRightToLeft) -width else width }
-                        (slideInHorizontally(
-                            animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                            initialOffsetX = enterOffset
-                        ) + fadeIn(animationSpec = tween(durationMillis = 220))) togetherWith
-                            (slideOutHorizontally(
-                                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                                targetOffsetX = exitOffset
-                            ) + fadeOut(animationSpec = tween(durationMillis = 180)))
-                    },
-                    label = "shop_tab_slide_transition"
-                ) { tab ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        // Hero Preview Banner Container
-                        Box(modifier = Modifier.padding(vertical = 2.dp)) {
-                            if (tab == ShopTab.ARROW) {
-                                ArrowPreviewHero(skin = previewSkin, isCompact = isCompactScreen)
-                            } else {
-                                DotPreviewHero(dot = previewDot, isCompact = isCompactScreen)
-                            }
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Scrollable Skins List underneath with matching symmetric directional slide transition
+            AnimatedContent(
+                targetState = activeTab,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                transitionSpec = {
+                    val forward = initialState == ShopTab.ARROW && targetState == ShopTab.DOT
+                    val slideIn = slideInHorizontally(
+                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                        initialOffsetX = { fullWidth -> if (forward) fullWidth else -fullWidth }
+                    ) + fadeIn(animationSpec = tween(durationMillis = 260))
+                    val slideOut = slideOutHorizontally(
+                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                        targetOffsetX = { fullWidth -> if (forward) -fullWidth else fullWidth }
+                    ) + fadeOut(animationSpec = tween(durationMillis = 220))
+                    ContentTransform(
+                        targetContentEnter = slideIn,
+                        initialContentExit = slideOut,
+                        targetContentZIndex = 1f,
+                        sizeTransform = SizeTransform(clip = true)
+                    )
+                },
+                label = "shop_list_slide_transition"
+            ) { tab ->
+                LazyColumn(
+                    state = if (tab == ShopTab.ARROW) arrowListState else dotListState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp)
+                ) {
+                    if (tab == ShopTab.ARROW) {
+                        // SET 1: Classic Arsenal (10/10)
+                        item(key = "header_classic_arsenal") {
+                            ArrowCollectionHeader(
+                                title = ArrowCollection.CLASSIC_SET.title,
+                                subtitle = ArrowCollection.CLASSIC_SET.subtitle,
+                                count = classicArrowSkins.size,
+                                capacity = ArrowCollection.CLASSIC_SET.capacity
+                            )
                         }
 
-                        // Subtitle
-                        Text(
-                            text = if (tab == ShopTab.ARROW) "ARROW DESIGNS (${ArrowSkinCatalog.allSkins.size})" else "DOT DESIGNS (${DotSkinCatalog.allSkins.size})",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp,
-                            color = Color(0xFF666666),
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-                        )
+                        items(classicArrowSkins, key = { it.id }) { skin ->
+                            val isUnlocked = unlockedSkinIds.contains(skin.id)
+                            val isEquipped = equippedSkinId == skin.id
+                            val isSelected = previewSkin.id == skin.id
 
-                        // Dynamic list depending on the selected category tab
-                        if (tab == ShopTab.ARROW) {
-                            sortedArrowSkins.forEach { skin ->
-                                key(skin.id) {
-                                    val isUnlocked = unlockedSkinIds.contains(skin.id)
-                                    val isEquipped = equippedSkinId == skin.id
-                                    val isSelected = previewSkin.id == skin.id
+                            SkinItemCard(
+                                name = skin.name,
+                                description = skin.description,
+                                price = skin.price,
+                                isUnlocked = isUnlocked,
+                                isEquipped = isEquipped,
+                                isSelected = isSelected,
+                                userCoins = coins,
+                                previewContent = {
+                                    SingleArrowStaticCanvas(
+                                        skin = skin,
+                                        angleDeg = -45f,
+                                        showDot = false,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                },
+                                onSelect = { previewSkin = skin },
+                                onBuy = {
+                                    previewSkin = skin
+                                    onBuySkin(skin)
+                                },
+                                onEquip = {
+                                    previewSkin = skin
+                                    onEquipSkin(skin.id)
+                                }
+                            )
+                        }
 
-                                    SkinItemCard(
-                                        name = skin.name,
-                                        description = skin.description,
-                                        price = skin.price,
-                                        isUnlocked = isUnlocked,
-                                        isEquipped = isEquipped,
-                                        isSelected = isSelected,
-                                        userCoins = coins,
-                                        previewContent = {
-                                            SingleArrowStaticCanvas(
-                                                skin = skin,
-                                                angleDeg = -45f,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        },
-                                        onSelect = { previewSkin = skin },
-                                        onBuy = {
-                                            previewSkin = skin
-                                            onBuySkin(skin)
-                                        },
-                                        onEquip = {
-                                            previewSkin = skin
-                                            onEquipSkin(skin.id)
-                                        }
+                        // SET 2: Elemental Arsenal (10/10)
+                        item(key = "header_elemental_arsenal") {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            ArrowCollectionHeader(
+                                title = ArrowCollection.ELEMENTAL_SET.title,
+                                subtitle = ArrowCollection.ELEMENTAL_SET.subtitle,
+                                count = elementalArrowSkins.size,
+                                capacity = ArrowCollection.ELEMENTAL_SET.capacity
+                            )
+                        }
+
+                        items(elementalArrowSkins, key = { it.id }) { skin ->
+                            val isUnlocked = unlockedSkinIds.contains(skin.id)
+                            val isEquipped = equippedSkinId == skin.id
+                            val isSelected = previewSkin.id == skin.id
+
+                            SkinItemCard(
+                                name = skin.name,
+                                description = skin.description,
+                                price = skin.price,
+                                isUnlocked = isUnlocked,
+                                isEquipped = isEquipped,
+                                isSelected = isSelected,
+                                userCoins = coins,
+                                previewContent = {
+                                    SingleArrowStaticCanvas(
+                                        skin = skin,
+                                        angleDeg = -45f,
+                                        showDot = false,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                },
+                                onSelect = { previewSkin = skin },
+                                onBuy = {
+                                    previewSkin = skin
+                                    onBuySkin(skin)
+                                },
+                                onEquip = {
+                                    previewSkin = skin
+                                    onEquipSkin(skin.id)
+                                }
+                            )
+                        }
+
+                        // SET 3: Forged Arsenal (10/10)
+                        item(key = "header_forged_arsenal") {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            ArrowCollectionHeader(
+                                title = ArrowCollection.FORGED_SET.title,
+                                subtitle = ArrowCollection.FORGED_SET.subtitle,
+                                count = forgedArrowSkins.size,
+                                capacity = ArrowCollection.FORGED_SET.capacity
+                            )
+                        }
+
+                        items(forgedArrowSkins, key = { it.id }) { skin ->
+                            val isUnlocked = unlockedSkinIds.contains(skin.id)
+                            val isEquipped = equippedSkinId == skin.id
+                            val isSelected = previewSkin.id == skin.id
+
+                            SkinItemCard(
+                                name = skin.name,
+                                description = skin.description,
+                                price = skin.price,
+                                isUnlocked = isUnlocked,
+                                isEquipped = isEquipped,
+                                isSelected = isSelected,
+                                userCoins = coins,
+                                previewContent = {
+                                    SingleArrowStaticCanvas(
+                                        skin = skin,
+                                        angleDeg = -45f,
+                                        showDot = false,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                },
+                                onSelect = { previewSkin = skin },
+                                onBuy = {
+                                    previewSkin = skin
+                                    onBuySkin(skin)
+                                },
+                                onEquip = {
+                                    previewSkin = skin
+                                    onEquipSkin(skin.id)
+                                }
+                            )
+                        }
+
+                        // SET 4: Mythic Arsenal (5/10)
+                        item(key = "header_mythic_arsenal") {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            ArrowCollectionHeader(
+                                title = ArrowCollection.MYTHIC_SET.title,
+                                subtitle = ArrowCollection.MYTHIC_SET.subtitle,
+                                count = mythicArrowSkins.size,
+                                capacity = ArrowCollection.MYTHIC_SET.capacity
+                            )
+                        }
+
+                        items(mythicArrowSkins, key = { it.id }) { skin ->
+                            val isUnlocked = unlockedSkinIds.contains(skin.id)
+                            val isEquipped = equippedSkinId == skin.id
+                            val isSelected = previewSkin.id == skin.id
+
+                            SkinItemCard(
+                                name = skin.name,
+                                description = skin.description,
+                                price = skin.price,
+                                isUnlocked = isUnlocked,
+                                isEquipped = isEquipped,
+                                isSelected = isSelected,
+                                userCoins = coins,
+                                previewContent = {
+                                    SingleArrowStaticCanvas(
+                                        skin = skin,
+                                        angleDeg = -45f,
+                                        showDot = false,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                },
+                                onSelect = { previewSkin = skin },
+                                onBuy = {
+                                    previewSkin = skin
+                                    onBuySkin(skin)
+                                },
+                                onEquip = {
+                                    previewSkin = skin
+                                    onEquipSkin(skin.id)
+                                }
+                            )
+                        }
+
+                        if (mythicArrowSkins.size < ArrowCollection.MYTHIC_SET.capacity) {
+                            item(key = "mythic_coming_soon") {
+                                val remaining = ArrowCollection.MYTHIC_SET.capacity - mythicArrowSkins.size
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFFF2F2F7),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "$remaining more Mythic arrows coming soon",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF777777),
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 12.dp)
                                     )
                                 }
                             }
+                        }
+                    } else {
+                        item(key = "header_dot_designs") {
+                            Text(
+                                text = "DOT DESIGNS (${sortedDotSkins.size})",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                color = Color(0xFF666666),
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                            )
+                        }
 
-                            if (sortedArrowSkins.size <= 1) {
-                                Text(
-                                    text = "New arrow skins coming soon",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color(0xFF888888),
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 18.dp, bottom = 8.dp)
-                                )
-                            }
-                        } else {
-                            sortedDotSkins.forEach { dot ->
-                                key(dot.id) {
-                                    val isUnlocked = unlockedDotIds.contains(dot.id)
-                                    val isEquipped = equippedDotId == dot.id
-                                    val isSelected = previewDot.id == dot.id
+                        items(sortedDotSkins, key = { it.id }) { dot ->
+                            val isUnlocked = unlockedDotIds.contains(dot.id)
+                            val isEquipped = equippedDotId == dot.id
+                            val isSelected = previewDot.id == dot.id
 
-                                    SkinItemCard(
-                                        name = dot.name,
-                                        description = dot.description,
-                                        price = dot.price,
-                                        isUnlocked = isUnlocked,
-                                        isEquipped = isEquipped,
-                                        isSelected = isSelected,
-                                        userCoins = coins,
-                                        previewContent = {
-                                            SingleDotStaticCanvas(
-                                                dot = dot,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        },
-                                        onSelect = { previewDot = dot },
-                                        onBuy = {
-                                            previewDot = dot
-                                            onBuyDot(dot)
-                                        },
-                                        onEquip = {
-                                            previewDot = dot
-                                            onEquipDot(dot.id)
-                                        }
+                            SkinItemCard(
+                                name = dot.name,
+                                description = dot.description,
+                                price = dot.price,
+                                isUnlocked = isUnlocked,
+                                isEquipped = isEquipped,
+                                isSelected = isSelected,
+                                userCoins = coins,
+                                previewContent = {
+                                    SingleDotStaticCanvas(
+                                        dot = dot,
+                                        modifier = Modifier.fillMaxSize()
                                     )
+                                },
+                                onSelect = { previewDot = dot },
+                                onBuy = {
+                                    previewDot = dot
+                                    onBuyDot(dot)
+                                },
+                                onEquip = {
+                                    previewDot = dot
+                                    onEquipDot(dot.id)
                                 }
-                            }
-
-                            if (sortedDotSkins.size <= 1) {
-                                Text(
-                                    text = "New dot skins coming soon",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color(0xFF888888),
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 18.dp, bottom = 8.dp)
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -459,6 +637,49 @@ fun ShopScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 16.dp)
         )
+    }
+}
+
+@Composable
+private fun ArrowCollectionHeader(
+    title: String,
+    subtitle: String,
+    count: Int,
+    capacity: Int
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.2.sp,
+                color = Color(0xFF111111)
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = Color(0xFF777777)
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = if (count >= capacity) Color(0xFF111111) else Color(0xFFEAEAEE)
+        ) {
+            Text(
+                text = "$count / $capacity",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                color = if (count >= capacity) Color.White else Color(0xFF444444),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
     }
 }
 
@@ -492,7 +713,7 @@ private fun ArrowPreviewHero(skin: ArrowSkin, isCompact: Boolean = false) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(if (isCompact) 136.dp else 180.dp)
+                    .size(if (isCompact) 136.dp else 216.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFFFBFBFC)),
                 contentAlignment = Alignment.Center
@@ -500,11 +721,13 @@ private fun ArrowPreviewHero(skin: ArrowSkin, isCompact: Boolean = false) {
                 SingleArrowStaticCanvas(
                     skin = skin,
                     angleDeg = rotationDeg,
-                    modifier = Modifier.size(if (isCompact) 80.dp else 130.dp)
+                    showDot = false,
+                    maximizePreview = true,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
-            Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 10.dp))
+            Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
 
             Text(
                 text = skin.name,
@@ -513,20 +736,6 @@ private fun ArrowPreviewHero(skin: ArrowSkin, isCompact: Boolean = false) {
                 maxLines = 1,
                 color = Color(0xFF111111)
             )
-
-            if (!isCompact) {
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Text(
-                    text = skin.description,
-                    fontSize = 12.sp,
-                    color = Color(0xFF666666),
-                    textAlign = TextAlign.Center,
-                    lineHeight = 16.sp,
-                    minLines = 2,
-                    maxLines = 2
-                )
-            }
         }
     }
 }
@@ -575,7 +784,7 @@ private fun DotPreviewHero(dot: DotSkin, isCompact: Boolean = false) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(if (isCompact) 136.dp else 180.dp)
+                    .size(if (isCompact) 136.dp else 216.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFFFBFBFC)),
                 contentAlignment = Alignment.Center
@@ -584,12 +793,12 @@ private fun DotPreviewHero(dot: DotSkin, isCompact: Boolean = false) {
                     dot = dot,
                     pulseScale = pulseScale,
                     rotationDeg = dotRotationDeg,
-                    renderScale = if (isCompact) 2.95f else 4.1f,
-                    modifier = Modifier.size(if (isCompact) 128.dp else 170.dp)
+                    renderScale = if (isCompact) 2.95f else 4.92f,
+                    modifier = Modifier.size(if (isCompact) 128.dp else 204.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 10.dp))
+            Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
 
             Text(
                 text = dot.name,
@@ -598,20 +807,6 @@ private fun DotPreviewHero(dot: DotSkin, isCompact: Boolean = false) {
                 maxLines = 1,
                 color = Color(0xFF111111)
             )
-
-            if (!isCompact) {
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Text(
-                    text = dot.description,
-                    fontSize = 12.sp,
-                    color = Color(0xFF666666),
-                    textAlign = TextAlign.Center,
-                    lineHeight = 16.sp,
-                    minLines = 2,
-                    maxLines = 2
-                )
-            }
         }
     }
 }
@@ -890,34 +1085,93 @@ fun SingleArrowStaticCanvas(
     skin: ArrowSkin,
     angleDeg: Float,
     dotSkin: DotSkin = DotSkinCatalog.CLASSIC,
+    showDot: Boolean = true,
+    maximizePreview: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
     val arrowBitmap = com.example.ui.components.rememberArrowImageBitmap(skin.imageResId)
-    val dotBitmap = com.example.ui.components.rememberArrowImageBitmap(dotSkin.imageResId)
-    val dotRotationDeg = if (dotSkin.rotatesClockwise) {
-        val infiniteTransition = rememberInfiniteTransition(label = "arrow_tip_dot_spin")
-        val rot by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
+    val dotBitmap = if (showDot) com.example.ui.components.rememberArrowImageBitmap(dotSkin.imageResId) else null
+    val dotRotationDeg: Float
+    val tipPulseScale: Float
+    if (showDot) {
+        val dotTransition = rememberInfiniteTransition(label = "arrow_tip_dot_anim")
+        dotRotationDeg = if (dotSkin.rotatesClockwise) {
+            val rot by dotTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(2600, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "arrow_tip_dot_spin_cw"
+            )
+            rot
+        } else {
+            0f
+        }
+        val pulse by dotTransition.animateFloat(
+            initialValue = 0.88f,
+            targetValue = 1.18f,
             animationSpec = infiniteRepeatable(
-                animation = tween(2600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
+                animation = tween(1050, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
             ),
-            label = "arrow_tip_dot_spin_cw"
+            label = "arrow_tip_dot_pulse"
         )
-        rot
+        tipPulseScale = pulse
     } else {
-        0f
+        dotRotationDeg = 0f
+        tipPulseScale = 1.0f
     }
 
     Canvas(modifier = modifier) {
-        val scaleFactor = (size.width / 180f).coerceIn(0.42f, 1.15f)
-        val strokeWidthPx = with(density) { (skin.strokeWidthDp * scaleFactor).dp.toPx() }.coerceAtLeast(3f)
-        val headWingLengthPx = with(density) { (skin.headWingLengthDp * scaleFactor).dp.toPx() }.coerceAtLeast(10f)
         val cX = size.width / 2f
         val cY = size.height / 2f
-        val arrowLength = size.width * 0.72f
+
+        if (maximizePreview && !showDot && skin.isFullArrowImage && arrowBitmap != null) {
+            // Center the full custom illustrated arrow PNG and fit its rotated bounding radius cleanly across 360°
+            val boxSize = size.minDimension
+            val aspect = arrowBitmap.height.toFloat() / arrowBitmap.width.toFloat()
+            val diagFactor = kotlin.math.sqrt(1f + aspect * aspect)
+            val drawW = (boxSize * 0.955f) / diagFactor
+            val drawH = drawW * aspect
+            translate(left = cX, top = cY) {
+                rotate(degrees = angleDeg, pivot = Offset.Zero) {
+                    drawImage(
+                        image = arrowBitmap,
+                        srcOffset = IntOffset.Zero,
+                        srcSize = IntSize(arrowBitmap.width, arrowBitmap.height),
+                        dstOffset = IntOffset(
+                            x = (-drawW / 2f).roundToInt(),
+                            y = (-drawH / 2f).roundToInt()
+                        ),
+                        dstSize = IntSize(
+                            width = drawW.roundToInt().coerceAtLeast(1),
+                            height = drawH.roundToInt().coerceAtLeast(1)
+                        ),
+                        filterQuality = FilterQuality.High
+                    )
+                }
+            }
+            return@Canvas
+        }
+
+        val strokeWidthPx: Float
+        val headWingLengthPx: Float
+        val arrowLength: Float
+        if (maximizePreview && !showDot) {
+            val boxSize = size.minDimension
+            val maxSpan = boxSize * 0.955f
+            strokeWidthPx = (boxSize * 0.092f).coerceAtLeast(3f)
+            arrowLength = (maxSpan - strokeWidthPx).coerceAtLeast(boxSize * 0.5f)
+            headWingLengthPx = arrowLength * (skin.headWingLengthDp / 185f)
+        } else {
+            val scaleFactor = (size.width / 180f).coerceIn(0.42f, 1.15f)
+            strokeWidthPx = with(density) { (skin.strokeWidthDp * scaleFactor).dp.toPx() }.coerceAtLeast(3f)
+            headWingLengthPx = with(density) { (skin.headWingLengthDp * scaleFactor).dp.toPx() }.coerceAtLeast(10f)
+            arrowLength = size.width * 0.72f
+        }
         val halfL = arrowLength / 2f
 
         val angleRad = Math.toRadians(angleDeg.toDouble())
@@ -942,9 +1196,11 @@ fun SingleArrowStaticCanvas(
             skin = skin,
             strokeWidthPx = strokeWidthPx,
             headWingLengthPx = headWingLengthPx,
-            tipPulseScale = 1.0f,
+            tipPulseScale = tipPulseScale,
             density = density,
             dotSkin = dotSkin,
+            showArrow = true,
+            showDot = showDot,
             arrowBitmap = arrowBitmap,
             dotBitmap = dotBitmap,
             dotRotationDeg = dotRotationDeg
@@ -996,9 +1252,37 @@ fun SingleDotStaticCanvas(
         scale(scaleX = renderScale, scaleY = renderScale, pivot = centerOffset) {
             when (dot.style) {
             com.example.model.DotStyle.CLASSIC_TARGET -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.45f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dot.glowColor.copy(alpha = 0.85f), radius = coreRadiusPx * 1.4f, center = centerOffset)
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx, center = centerOffset)
+                val orbR = coreRadiusPx * (1.72f + (pulseScale - 1f) * 0.18f)
+                val outerHaloR = orbR * (1.42f + (pulseScale - 1f) * 0.16f)
+                val rimStroke = with(density) { 1.15.dp.toPx() }
+                // Soft radiant red outer glow matching user reference
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to dot.glowColor.copy(alpha = 0.85f),
+                            0.46f to dot.glowColor.copy(alpha = 0.55f),
+                            0.74f to dot.glowColor.copy(alpha = 0.20f),
+                            1.0f to Color.Transparent
+                        ),
+                        center = centerOffset,
+                        radius = outerHaloR
+                    ),
+                    radius = outerHaloR,
+                    center = centerOffset
+                )
+                // Vivid solid scarlet orb core
+                drawCircle(
+                    color = dot.centerColor,
+                    radius = orbR,
+                    center = centerOffset
+                )
+                // Crisp dark maroon outer rim ring
+                drawCircle(
+                    color = dot.accentColor,
+                    radius = orbR,
+                    center = centerOffset,
+                    style = Stroke(width = rimStroke)
+                )
             }
             com.example.model.DotStyle.CROSSHAIR -> {
                 drawCircle(color = dot.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
