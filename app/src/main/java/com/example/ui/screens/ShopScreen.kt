@@ -66,6 +66,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,6 +96,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ArrowCollection
@@ -834,34 +836,31 @@ private fun ArrowPreviewHero(
             .fillMaxWidth()
             .testTag("arrow_preview_hero")
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(if (isCompact) 10.dp else 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
                 modifier = Modifier
-                    .size(if (isCompact) 136.dp else 216.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFFBFBFC)),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(if (isCompact) 10.dp else 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                SingleArrowStaticCanvas(
-                    skin = skin,
-                    angleDeg = rotationDeg,
-                    showDot = false,
-                    maximizePreview = true,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+                Box(
+                    modifier = Modifier
+                        .size(if (isCompact) 136.dp else 216.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFFFBFBFC)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SingleArrowStaticCanvas(
+                        skin = skin,
+                        angleDeg = rotationDeg,
+                        showDot = false,
+                        maximizePreview = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
+                Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
                 Text(
                     text = skin.name,
                     fontSize = if (isCompact) 14.sp else 18.sp,
@@ -869,13 +868,20 @@ private fun ArrowPreviewHero(
                     maxLines = 1,
                     color = Color(0xFF111111)
                 )
-                if (canTryWithAd) {
-                    TryWithAdPill(
-                        isCompact = isCompact,
-                        onClick = onTryWithAd,
-                        testTag = "try_arrow_ad_button"
-                    )
-                }
+            }
+
+            if (canTryWithAd) {
+                TryWithAdCornerPill(
+                    isCompact = isCompact,
+                    onClick = onTryWithAd,
+                    testTag = "try_arrow_ad_button",
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(
+                            top = if (isCompact) 4.dp else 8.dp,
+                            end = if (isCompact) 6.dp else 10.dp
+                        )
+                )
             }
         }
     }
@@ -920,34 +926,31 @@ private fun DotPreviewHero(
             .fillMaxWidth()
             .testTag("dot_preview_hero")
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(if (isCompact) 10.dp else 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
                 modifier = Modifier
-                    .size(if (isCompact) 136.dp else 216.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFFBFBFC)),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(if (isCompact) 10.dp else 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                SingleDotStaticCanvas(
-                    dot = dot,
-                    pulseScale = pulseScale,
-                    rotationDeg = dotRotationDeg,
-                    renderScale = if (isCompact) 2.95f else 4.92f,
-                    modifier = Modifier.size(if (isCompact) 128.dp else 204.dp)
-                )
-            }
+                Box(
+                    modifier = Modifier
+                        .size(if (isCompact) 136.dp else 216.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFFFBFBFC)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SingleDotStaticCanvas(
+                        dot = dot,
+                        pulseScale = pulseScale,
+                        rotationDeg = dotRotationDeg,
+                        renderScale = if (isCompact) 2.95f else 4.92f,
+                        modifier = Modifier.size(if (isCompact) 128.dp else 204.dp)
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
+                Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
                 Text(
                     text = dot.name,
                     fontSize = if (isCompact) 14.sp else 18.sp,
@@ -955,35 +958,48 @@ private fun DotPreviewHero(
                     maxLines = 1,
                     color = Color(0xFF111111)
                 )
-                if (canTryWithAd) {
-                    TryWithAdPill(
-                        isCompact = isCompact,
-                        onClick = onTryWithAd,
-                        testTag = "try_dot_ad_button"
-                    )
-                }
+            }
+
+            if (canTryWithAd) {
+                TryWithAdCornerPill(
+                    isCompact = isCompact,
+                    onClick = onTryWithAd,
+                    testTag = "try_dot_ad_button",
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(
+                            top = if (isCompact) 4.dp else 8.dp,
+                            end = if (isCompact) 6.dp else 10.dp
+                        )
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TryWithAdPill(
+private fun TryWithAdCornerPill(
     isCompact: Boolean,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    modifier: Modifier = Modifier
 ) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF111111),
-        modifier = Modifier.testTag(testTag)
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
     ) {
         Row(
-            modifier = Modifier.padding(
-                horizontal = if (isCompact) 8.dp else 10.dp,
-                vertical = if (isCompact) 4.dp else 6.dp
-            ),
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF111111))
+                .padding(
+                    horizontal = if (isCompact) 8.dp else 10.dp,
+                    vertical = if (isCompact) 5.dp else 6.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -1139,7 +1155,9 @@ private fun SkinItemCard(
                     text = name,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF111111)
+                    color = Color(0xFF111111),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 AnimatedContent(
