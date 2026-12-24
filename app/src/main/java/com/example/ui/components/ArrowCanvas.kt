@@ -27,13 +27,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -47,6 +50,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
 import kotlin.random.Random
 
 data class ArrowPosition(
@@ -90,20 +94,18 @@ fun ArrowGameCanvas(
         label = "pulse"
     )
 
-    val dotRotationDeg = if (dotSkin.rotatesClockwise) {
-        val rot by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
+    val dotRotationDeg by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = if (dotSkin.rotatesClockwise) 2600 else 6000,
+                easing = LinearEasing
             ),
-            label = "dot_spin_cw"
-        )
-        rot
-    } else {
-        0f
-    }
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "dot_spin_continuous"
+    )
 
     val arrowBitmap = rememberArrowImageBitmap(skin.imageResId)
     val dotBitmap = rememberArrowImageBitmap(dotSkin.imageResId)
@@ -279,34 +281,14 @@ fun DrawScope.drawSkinObject(
                     }
                 }
             } else {
-                val w1Angle = angleRad + Math.PI - wingAngleRad
-                val w2Angle = angleRad + Math.PI + wingAngleRad
-                val w1 = Offset(
-                    (pos.tipX + headWingLengthPx * cos(w1Angle)).toFloat(),
-                    (pos.tipY + headWingLengthPx * sin(w1Angle)).toFloat()
-                )
-                val w2 = Offset(
-                    (pos.tipX + headWingLengthPx * cos(w2Angle)).toFloat(),
-                    (pos.tipY + headWingLengthPx * sin(w2Angle)).toFloat()
-                )
-                // Exact same shaft, wings, and thickness as Classic Minimal across Home, Shop & Game
-                drawTexturedSegment(
+                // Render Classic textured arrows as one seamless miter-joined solid arrow silhouette
+                drawUnifiedTexturedClassicArrow(
                     bitmap = arrowBitmap,
-                    start = Offset(pos.tailX, pos.tailY),
-                    end = Offset(pos.tipX, pos.tipY),
-                    thicknessPx = strokeWidthPx
-                )
-                drawTexturedSegment(
-                    bitmap = arrowBitmap,
-                    start = Offset(pos.tipX, pos.tipY),
-                    end = w1,
-                    thicknessPx = strokeWidthPx
-                )
-                drawTexturedSegment(
-                    bitmap = arrowBitmap,
-                    start = Offset(pos.tipX, pos.tipY),
-                    end = w2,
-                    thicknessPx = strokeWidthPx
+                    pos = pos,
+                    thicknessPx = strokeWidthPx,
+                    wingLenPx = headWingLengthPx,
+                    wingAngleDeg = skin.headWingAngleDeg,
+                    accentColor = skin.strokeColor
                 )
             }
         } else when (skin.tailStyle) {
@@ -1805,384 +1787,187 @@ fun DrawScope.drawSkinObject(
             return
         }
 
-        when (dotSkin.style) {
-            com.example.model.DotStyle.CLASSIC_TARGET -> {
-                val outerHaloR = glowRadiusPx * 1.48f
-                val orbR = coreRadiusPx * (1.42f + (tipPulseScale - 1f) * 0.25f)
-                val rimStroke = with(density) { 1.9.dp.toPx() }
-                // Soft radiant red outer glow matching user reference
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to dotSkin.glowColor.copy(alpha = 0.85f),
-                            0.46f to dotSkin.glowColor.copy(alpha = 0.55f),
-                            0.74f to dotSkin.glowColor.copy(alpha = 0.20f),
-                            1.0f to Color.Transparent
-                        ),
-                        center = centerOffset,
-                        radius = outerHaloR
-                    ),
-                    radius = outerHaloR,
-                    center = centerOffset
-                )
-                // Solid vivid scarlet/crimson orb core
-                drawCircle(
-                    color = dotSkin.centerColor,
-                    radius = orbR,
-                    center = centerOffset
-                )
-                // Crisp dark maroon rim ring
-                drawCircle(
-                    color = dotSkin.accentColor,
-                    radius = orbR,
-                    center = centerOffset,
-                    style = Stroke(width = rimStroke)
-                )
-            }
-            com.example.model.DotStyle.CROSSHAIR -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dotSkin.glowColor, radius = coreRadiusPx * 1.8f, center = centerOffset, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                val arm = coreRadiusPx * 2.5f
-                drawLine(color = dotSkin.glowColor, start = Offset(pos.tipX - arm, pos.tipY), end = Offset(pos.tipX + arm, pos.tipY), strokeWidth = with(density) { 1.8.dp.toPx() })
-                drawLine(color = dotSkin.glowColor, start = Offset(pos.tipX, pos.tipY - arm), end = Offset(pos.tipX, pos.tipY + arm), strokeWidth = with(density) { 1.8.dp.toPx() })
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.6f, center = centerOffset)
-            }
-            com.example.model.DotStyle.PULSE_RINGS -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.25f), radius = glowRadiusPx * 1.3f, center = centerOffset)
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.55f), radius = glowRadiusPx * 0.85f, center = centerOffset, style = Stroke(width = with(density) { 1.8.dp.toPx() }))
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx, center = centerOffset)
-            }
-            com.example.model.DotStyle.ENERGY_ORB -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.45f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dotSkin.accentColor.copy(alpha = 0.8f), radius = coreRadiusPx * 1.4f, center = centerOffset)
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.9f, center = centerOffset)
-            }
-            com.example.model.DotStyle.STAR_CORE -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.4f), radius = glowRadiusPx, center = centerOffset)
-                val rayLength = coreRadiusPx * 3.2f * tipPulseScale
-                drawLine(color = dotSkin.glowColor, start = Offset(pos.tipX - rayLength, pos.tipY), end = Offset(pos.tipX + rayLength, pos.tipY), strokeWidth = with(density) { 2.2.dp.toPx() }, cap = StrokeCap.Round)
-                drawLine(color = dotSkin.glowColor, start = Offset(pos.tipX, pos.tipY - rayLength), end = Offset(pos.tipX, pos.tipY + rayLength), strokeWidth = with(density) { 2.2.dp.toPx() }, cap = StrokeCap.Round)
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 1.1f, center = centerOffset)
-            }
-            com.example.model.DotStyle.DIAMOND_CRYSTAL -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                val diamondPath = Path().apply {
-                    moveTo(pos.tipX, pos.tipY - coreRadiusPx * 1.8f)
-                    lineTo(pos.tipX + coreRadiusPx * 1.5f, pos.tipY)
-                    lineTo(pos.tipX, pos.tipY + coreRadiusPx * 1.8f)
-                    lineTo(pos.tipX - coreRadiusPx * 1.5f, pos.tipY)
-                    close()
-                }
-                drawPath(path = diamondPath, color = dotSkin.glowColor, style = Stroke(width = with(density) { 1.8.dp.toPx() }))
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.7f, center = centerOffset)
-            }
-            com.example.model.DotStyle.BIOHAZARD -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dotSkin.glowColor, radius = coreRadiusPx * 1.8f, center = centerOffset, style = Stroke(width = with(density) { 2.dp.toPx() }))
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.9f, center = centerOffset)
-            }
-            com.example.model.DotStyle.CYBER_CHIP -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                drawRect(color = dotSkin.glowColor, topLeft = Offset(pos.tipX - coreRadiusPx * 1.2f, pos.tipY - coreRadiusPx * 1.2f), size = Size(coreRadiusPx * 2.4f, coreRadiusPx * 2.4f), style = Stroke(width = with(density) { 1.8.dp.toPx() }))
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.6f, center = centerOffset)
-            }
-            com.example.model.DotStyle.BLACK_HOLE -> {
-                drawCircle(brush = Brush.radialGradient(listOf(dotSkin.centerColor, dotSkin.glowColor, Color.Transparent), center = centerOffset, radius = glowRadiusPx * 1.3f), radius = glowRadiusPx * 1.3f, center = centerOffset)
-                drawCircle(color = Color(0xFF111122), radius = coreRadiusPx * 1.1f, center = centerOffset)
-                drawCircle(color = dotSkin.glowColor, radius = coreRadiusPx * 1.2f, center = centerOffset, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-            }
-            com.example.model.DotStyle.LOTUS_ZEN -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                for (i in 0 until 6) {
-                    val ang = Math.toRadians((i * 60).toDouble())
-                    val px = (pos.tipX + coreRadiusPx * 1.2f * cos(ang)).toFloat()
-                    val py = (pos.tipY + coreRadiusPx * 1.2f * sin(ang)).toFloat()
-                    drawCircle(color = dotSkin.glowColor, radius = coreRadiusPx * 0.5f, center = Offset(px, py))
-                }
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.8f, center = centerOffset)
-            }
-            com.example.model.DotStyle.HEART_PULSE -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                val heartPath = Path().apply {
-                    moveTo(pos.tipX, pos.tipY + coreRadiusPx * 0.5f)
-                    lineTo(pos.tipX - coreRadiusPx * 1.4f, pos.tipY - coreRadiusPx * 0.8f)
-                    lineTo(pos.tipX - coreRadiusPx * 0.7f, pos.tipY - coreRadiusPx * 1.7f)
-                    lineTo(pos.tipX, pos.tipY - coreRadiusPx * 0.6f)
-                    lineTo(pos.tipX + coreRadiusPx * 0.7f, pos.tipY - coreRadiusPx * 1.7f)
-                    lineTo(pos.tipX + coreRadiusPx * 1.4f, pos.tipY - coreRadiusPx * 0.8f)
-                    close()
-                }
-                drawPath(path = heartPath, color = dotSkin.glowColor)
-            }
-            com.example.model.DotStyle.RADAR_SWEEP -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.7f), radius = coreRadiusPx * 2.2f * tipPulseScale, center = centerOffset, style = Stroke(width = with(density) { 1.2.dp.toPx() }))
-                val lineOffset = coreRadiusPx * 2.8f
-                drawLine(color = dotSkin.glowColor, start = Offset(pos.tipX - lineOffset, pos.tipY), end = Offset(pos.tipX + lineOffset, pos.tipY), strokeWidth = with(density) { 1.dp.toPx() })
-                drawLine(color = dotSkin.glowColor, start = Offset(pos.tipX, pos.tipY - lineOffset), end = Offset(pos.tipX, pos.tipY + lineOffset), strokeWidth = with(density) { 1.dp.toPx() })
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.6f, center = centerOffset)
-            }
-            com.example.model.DotStyle.SUN_FLARE -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx * 1.3f, center = centerOffset)
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 1.3f * tipPulseScale, center = centerOffset)
-            }
-            com.example.model.DotStyle.MAGIC_RUNE -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dotSkin.glowColor, radius = coreRadiusPx * 1.8f, center = centerOffset, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.8f, center = centerOffset)
-            }
-            com.example.model.DotStyle.SHIELD_AEGIS -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.32f), radius = glowRadiusPx, center = centerOffset)
-                val shieldPath = Path().apply {
-                    moveTo(pos.tipX, pos.tipY - coreRadiusPx * 1.8f)
-                    lineTo(pos.tipX + coreRadiusPx * 1.4f, pos.tipY - coreRadiusPx * 0.9f)
-                    lineTo(pos.tipX + coreRadiusPx * 1.1f, pos.tipY + coreRadiusPx * 1.3f)
-                    lineTo(pos.tipX, pos.tipY + coreRadiusPx * 2.1f)
-                    lineTo(pos.tipX - coreRadiusPx * 1.1f, pos.tipY + coreRadiusPx * 1.3f)
-                    lineTo(pos.tipX - coreRadiusPx * 1.4f, pos.tipY - coreRadiusPx * 0.9f)
-                    close()
-                }
-                drawPath(path = shieldPath, color = dotSkin.glowColor)
-                drawPath(path = shieldPath, color = Color.White, style = Stroke(width = with(density) { 1.2.dp.toPx() }))
-            }
-            com.example.model.DotStyle.SKULL_VIPER -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 1.2f, center = centerOffset)
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.3f, center = Offset(pos.tipX - coreRadiusPx * 0.5f, pos.tipY - coreRadiusPx * 0.2f))
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.3f, center = Offset(pos.tipX + coreRadiusPx * 0.5f, pos.tipY - coreRadiusPx * 0.2f))
-            }
-            com.example.model.DotStyle.YIN_YANG -> {
-                val rad = coreRadiusPx * 1.8f
-                drawCircle(color = Color.Black, radius = rad, center = centerOffset)
-                drawCircle(color = Color.White, radius = rad, center = centerOffset, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                drawCircle(color = Color.White, radius = rad * 0.5f, center = Offset(pos.tipX, pos.tipY - rad * 0.5f))
-                drawCircle(color = Color.Black, radius = rad * 0.5f, center = Offset(pos.tipX, pos.tipY + rad * 0.5f))
-            }
-            com.example.model.DotStyle.NEO_HEXAGON -> {
-                val hexPath = Path()
-                val radius = coreRadiusPx * 2.2f * tipPulseScale
-                for (i in 0..5) {
-                    val angle = Math.toRadians((i * 60).toDouble())
-                    val hx = (pos.tipX + radius * cos(angle)).toFloat()
-                    val hy = (pos.tipY + radius * sin(angle)).toFloat()
-                    if (i == 0) hexPath.moveTo(hx, hy) else hexPath.lineTo(hx, hy)
-                }
-                hexPath.close()
-                drawPath(path = hexPath, color = dotSkin.glowColor, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx, center = centerOffset)
-            }
-            com.example.model.DotStyle.EMERALD_GEM -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 1.2f, center = centerOffset)
-                drawCircle(color = Color.White.copy(alpha = 0.6f), radius = coreRadiusPx * 0.4f, center = Offset(pos.tipX - coreRadiusPx * 0.4f, pos.tipY - coreRadiusPx * 0.4f))
-            }
-            com.example.model.DotStyle.SUPERNOVA_BLAST -> {
-                drawCircle(brush = Brush.sweepGradient(listOf(Color(0xFFE040FB), Color(0xFF00E5FF), Color(0xFFFFEA00), Color(0xFFE040FB)), center = centerOffset), radius = coreRadiusPx * 2.2f, center = centerOffset)
-                drawCircle(color = Color.White.copy(alpha = 0.7f), radius = coreRadiusPx * 1.1f, center = centerOffset)
-            }
-            com.example.model.DotStyle.ANCIENT_EYE -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                val eyeWidth = coreRadiusPx * 2.2f
-                val eyeHeight = coreRadiusPx * 1.2f
-                val eyePath = Path().apply {
-                    moveTo(pos.tipX - eyeWidth, pos.tipY)
-                    quadraticTo(pos.tipX, pos.tipY - eyeHeight, pos.tipX + eyeWidth, pos.tipY)
-                    quadraticTo(pos.tipX, pos.tipY + eyeHeight, pos.tipX - eyeWidth, pos.tipY)
-                    close()
-                }
-                drawPath(path = eyePath, color = dotSkin.centerColor, style = Stroke(width = with(density) { 1.8.dp.toPx() }))
-                drawCircle(color = dotSkin.glowColor, radius = coreRadiusPx * 0.7f, center = centerOffset)
-                drawCircle(color = dotSkin.accentColor, radius = coreRadiusPx * 0.35f, center = centerOffset)
-            }
-            com.example.model.DotStyle.SNOWFLAKE_ICE -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                val armLen = coreRadiusPx * 2.2f * tipPulseScale
-                for (i in 0 until 6) {
-                    val ang = Math.toRadians((i * 60).toDouble())
-                    val endX = (pos.tipX + armLen * cos(ang)).toFloat()
-                    val endY = (pos.tipY + armLen * sin(ang)).toFloat()
-                    drawLine(color = dotSkin.glowColor, start = centerOffset, end = Offset(endX, endY), strokeWidth = with(density) { 1.6.dp.toPx() }, cap = StrokeCap.Round)
-                    // Sub-prong branches
-                    val midX = (pos.tipX + armLen * 0.6f * cos(ang)).toFloat()
-                    val midY = (pos.tipY + armLen * 0.6f * sin(ang)).toFloat()
-                    val pAng1 = ang + Math.PI / 4
-                    val pAng2 = ang - Math.PI / 4
-                    val pLen = armLen * 0.35f
-                    drawLine(color = dotSkin.accentColor, start = Offset(midX, midY), end = Offset((midX + pLen * cos(pAng1)).toFloat(), (midY + pLen * sin(pAng1)).toFloat()), strokeWidth = with(density) { 1.2.dp.toPx() })
-                    drawLine(color = dotSkin.accentColor, start = Offset(midX, midY), end = Offset((midX + pLen * cos(pAng2)).toFloat(), (midY + pLen * sin(pAng2)).toFloat()), strokeWidth = with(density) { 1.2.dp.toPx() })
-                }
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.5f, center = centerOffset)
-            }
-            com.example.model.DotStyle.FIRE_COMET -> {
-                drawCircle(brush = Brush.radialGradient(listOf(dotSkin.accentColor, dotSkin.glowColor, Color.Transparent), center = centerOffset, radius = glowRadiusPx * 1.2f), radius = glowRadiusPx * 1.2f, center = centerOffset)
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 1.3f * tipPulseScale, center = centerOffset)
-                drawCircle(color = dotSkin.accentColor, radius = coreRadiusPx * 0.6f, center = centerOffset)
-            }
-            com.example.model.DotStyle.SHURIKEN_STAR -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.25f), radius = glowRadiusPx, center = centerOffset)
-                val sPath = Path()
-                val outerR = coreRadiusPx * 2.2f * tipPulseScale
-                val innerR = coreRadiusPx * 0.7f
-                for (i in 0 until 8) {
-                    val r = if (i % 2 == 0) outerR else innerR
-                    val ang = Math.toRadians((i * 45).toDouble())
-                    val px = (pos.tipX + r * cos(ang)).toFloat()
-                    val py = (pos.tipY + r * sin(ang)).toFloat()
-                    if (i == 0) sPath.moveTo(px, py) else sPath.lineTo(px, py)
-                }
-                sPath.close()
-                drawPath(path = sPath, color = dotSkin.centerColor)
-                drawPath(path = sPath, color = dotSkin.glowColor, style = Stroke(width = with(density) { 1.4.dp.toPx() }))
-                drawCircle(color = Color(0xFF1E1E24), radius = coreRadiusPx * 0.45f, center = centerOffset)
-            }
-            com.example.model.DotStyle.COMPASS_ROSE -> {
-                drawCircle(color = dotSkin.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 1.8f, center = centerOffset, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                val armLen = coreRadiusPx * 2.2f * tipPulseScale
-                for (i in 0 until 4) {
-                    val ang = Math.toRadians((i * 90).toDouble())
-                    val endX = (pos.tipX + armLen * cos(ang)).toFloat()
-                    val endY = (pos.tipY + armLen * sin(ang)).toFloat()
-                    drawLine(color = dotSkin.accentColor, start = centerOffset, end = Offset(endX, endY), strokeWidth = with(density) { 2.dp.toPx() }, cap = StrokeCap.Round)
-                }
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.7f, center = centerOffset)
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.3f, center = centerOffset)
-            }
-            com.example.model.DotStyle.PRECISION_RING -> {
-                drawCircle(
-                    color = dotSkin.glowColor.copy(alpha = 0.22f),
-                    radius = glowRadiusPx,
-                    center = centerOffset
-                )
-                val ringR = coreRadiusPx * 1.95f * tipPulseScale
-                val ringStroke = with(density) { 2.2.dp.toPx() }
-                // Segmented dark graphite lock-on arcs
-                val arcSize = androidx.compose.ui.geometry.Size(ringR * 2f, ringR * 2f)
-                val arcTopLeft = Offset(pos.tipX - ringR, pos.tipY - ringR)
-                for (startAng in listOf(-32f, 58f, 148f, 238f)) {
-                    drawArc(
-                        color = dotSkin.accentColor,
-                        startAngle = startAng,
-                        sweepAngle = 64f,
-                        useCenter = false,
-                        topLeft = arcTopLeft,
-                        size = arcSize,
-                        style = Stroke(width = ringStroke, cap = StrokeCap.Round)
-                    )
-                }
-                // Four short crosshair ticks
-                val tickInner = ringR * 0.78f
-                val tickOuter = ringR * 1.28f
-                val tickStroke = with(density) { 1.8.dp.toPx() }
-                for (i in 0 until 4) {
-                    val ang = Math.toRadians((i * 90).toDouble())
-                    drawLine(
-                        color = dotSkin.centerColor,
-                        start = Offset((pos.tipX + tickInner * cos(ang)).toFloat(), (pos.tipY + tickInner * sin(ang)).toFloat()),
-                        end = Offset((pos.tipX + tickOuter * cos(ang)).toFloat(), (pos.tipY + tickOuter * sin(ang)).toFloat()),
-                        strokeWidth = tickStroke,
-                        cap = StrokeCap.Round
-                    )
-                }
-                drawCircle(color = dotSkin.centerColor, radius = coreRadiusPx * 0.95f, center = centerOffset)
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.42f, center = centerOffset)
-            }
-            com.example.model.DotStyle.ECLIPSE_HALO -> {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            dotSkin.glowColor.copy(alpha = 0.55f),
-                            dotSkin.accentColor.copy(alpha = 0.25f),
-                            Color.Transparent
-                        ),
-                        center = centerOffset,
-                        radius = glowRadiusPx * 1.2f
-                    ),
-                    radius = glowRadiusPx * 1.2f,
-                    center = centerOffset
-                )
-                // Bright golden corona ring
-                drawCircle(
-                    color = dotSkin.glowColor,
-                    radius = coreRadiusPx * 1.48f * tipPulseScale,
-                    center = centerOffset
-                )
-                drawCircle(
-                    color = dotSkin.accentColor,
-                    radius = coreRadiusPx * 1.26f * tipPulseScale,
-                    center = centerOffset
-                )
-                // Deep obsidian eclipse core
-                drawCircle(
-                    color = dotSkin.centerColor,
-                    radius = coreRadiusPx * 1.0f,
-                    center = centerOffset
-                )
-                // Crisp warm highlight gleam
-                drawCircle(
-                    color = dotSkin.accentColor,
-                    radius = coreRadiusPx * 0.28f,
-                    center = Offset(pos.tipX - coreRadiusPx * 0.34f, pos.tipY - coreRadiusPx * 0.34f)
-                )
-            }
-        }
+        // Delegate all vector themed dots to shared DotRenderer
+        val themedCoreRadiusPx = with(density) { 6.8.dp.toPx() }
+        val themedGlowRadiusPx = with(density) { (dotSkin.glowRadiusDp * 0.9f).dp.toPx() } * tipPulseScale
+        drawThemedDot(
+            dot = dotSkin,
+            center = centerOffset,
+            coreRadiusPx = themedCoreRadiusPx,
+            glowRadiusPx = themedGlowRadiusPx,
+            pulseScale = tipPulseScale,
+            spinDeg = dotRotationDeg,
+            density = density
+        )
     } // Closes "if (showDot)"
 }
 
-private fun DrawScope.drawTexturedSegment(
+/**
+ * Draws a Classic textured arrow (shaft + 2 angled wings) as ONE seamless silhouette
+ * with miter-clipped borderless interior texture slices and a single continuous outer rim stroke.
+ * Completely eliminates stacked endcaps and overlapping dark borders inside the tip joint.
+ */
+private fun DrawScope.drawUnifiedTexturedClassicArrow(
     bitmap: ImageBitmap,
-    start: Offset,
-    end: Offset,
-    thicknessPx: Float
+    pos: ArrowPosition,
+    thicknessPx: Float,
+    wingLenPx: Float,
+    wingAngleDeg: Float,
+    accentColor: Color
 ) {
-    val dx = end.x - start.x
-    val dy = end.y - start.y
-    val segLen = sqrt(dx * dx + dy * dy)
-    if (segLen <= 0.5f || thicknessPx <= 0.5f) return
-    val angleDeg = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+    val segLen = pos.lengthPx
+    if (segLen <= 1f || thicknessPx <= 1f || wingLenPx <= 1f) return
 
-    // Account for subtle transparent border (~3px) around the rounded bar PNGs
-    val visualThickness = thicknessPx * 1.09f
-    val drawW = segLen + visualThickness
-    val drawH = visualThickness
-    val capSrcW = (bitmap.height * 0.52f).roundToInt().coerceIn(1, bitmap.width / 3)
-    val capDstW = (drawH * 0.52f).coerceAtMost(drawW / 2f)
-    val midDstW = (drawW - 2f * capDstW).coerceAtLeast(0f)
+    val r = thicknessPx * 0.50f
+    val alphaRad = Math.toRadians(wingAngleDeg.toDouble()).coerceIn(0.25, 1.30)
+    val cosA = cos(alphaRad).toFloat()
+    val sinA = sin(alphaRad).toFloat()
+    val tanHalfA = tan(alphaRad / 2.0).toFloat().coerceAtLeast(0.15f)
+    val armpitX = -r / tanHalfA
 
-    translate(left = start.x, top = start.y) {
-        rotate(degrees = angleDeg, pivot = Offset.Zero) {
-            val leftX = -visualThickness / 2f
-            val dstTop = (-visualThickness / 2f).roundToInt()
-            val dstH = drawH.roundToInt().coerceAtLeast(1)
+    // Crop pure borderless interior texture from the horizontal bar PNG
+    val capSrcW = (bitmap.height * 0.65f).roundToInt().coerceIn(1, bitmap.width / 4)
+    val innerTopY = (bitmap.height * 0.14f).roundToInt().coerceIn(0, bitmap.height / 3)
+    val innerBottomY = (bitmap.height * 0.86f).roundToInt().coerceIn(innerTopY + 1, bitmap.height)
+    val innerH = (innerBottomY - innerTopY).coerceAtLeast(1)
+    val midSrcW = (bitmap.width - 2 * capSrcW).coerceAtLeast(1)
+    val wingSrcW = (midSrcW * (wingLenPx / segLen).coerceIn(0.28f, 1.0f)).roundToInt().coerceAtLeast(1)
+    val wingSrcX = (capSrcW + midSrcW - wingSrcW).coerceIn(capSrcW, (bitmap.width - wingSrcW).coerceAtLeast(0))
 
-            // Left rounded cap (1:1 aspect ratio, never stretched)
-            drawImage(
-                image = bitmap,
-                srcOffset = IntOffset.Zero,
-                srcSize = IntSize(capSrcW, bitmap.height),
-                dstOffset = IntOffset(leftX.roundToInt(), dstTop),
-                dstSize = IntSize(capDstW.roundToInt().coerceAtLeast(1), dstH),
-                filterQuality = FilterQuality.High
+    // Helper to create a rounded capsule path between two local points
+    fun capsulePath(x1: Float, y1: Float, x2: Float, y2: Float, radius: Float): Path {
+        val dx = x2 - x1
+        val dy = y2 - y1
+        val len = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
+        val nx = -dy / len * radius
+        val ny = dx / len * radius
+        val capDeg = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+        return Path().apply {
+            moveTo(x1 + nx, y1 + ny)
+            lineTo(x2 + nx, y2 + ny)
+            arcTo(
+                rect = androidx.compose.ui.geometry.Rect(
+                    left = x2 - radius,
+                    top = y2 - radius,
+                    right = x2 + radius,
+                    bottom = y2 + radius
+                ),
+                startAngleDegrees = capDeg + 90f,
+                sweepAngleDegrees = -180f,
+                forceMoveTo = false
             )
-            // Center textured shaft body (1px overlap prevents hairline seams)
-            if (midDstW > 0.5f) {
-                val midSrcW = (bitmap.width - 2 * capSrcW).coerceAtLeast(1)
+            lineTo(x1 - nx, y1 - ny)
+            arcTo(
+                rect = androidx.compose.ui.geometry.Rect(
+                    left = x1 - radius,
+                    top = y1 - radius,
+                    right = x1 + radius,
+                    bottom = y1 + radius
+                ),
+                startAngleDegrees = capDeg - 90f,
+                sweepAngleDegrees = -180f,
+                forceMoveTo = false
+            )
+            close()
+        }
+    }
+
+    val w1EndX = -wingLenPx * cosA
+    val w1EndY = -wingLenPx * sinA
+    val w2EndX = -wingLenPx * cosA
+    val w2EndY = wingLenPx * sinA
+
+    val shaftPath = capsulePath(-segLen, 0f, 0f, 0f, r)
+    val wing1Path = capsulePath(0f, 0f, w1EndX, w1EndY, r)
+    val wing2Path = capsulePath(0f, 0f, w2EndX, w2EndY, r)
+
+    val tempUnion = Path().apply { op(shaftPath, wing1Path, PathOperation.Union) }
+    val unifiedPath = Path().apply { op(tempUnion, wing2Path, PathOperation.Union) }
+
+    // Non-overlapping miter wedges bounded strictly by the exact tip-shaft angle bisectors
+    val farLen = wingLenPx + r * 4.0f
+    val tipPad = r * 2.2f
+    val upperWedge = Path().apply {
+        moveTo(0f, 0f)
+        lineTo(-farLen, -farLen * tanHalfA)
+        lineTo(-farLen, -farLen)
+        lineTo(tipPad, -farLen)
+        lineTo(tipPad, 0f)
+        close()
+    }
+    val lowerWedge = Path().apply {
+        moveTo(0f, 0f)
+        lineTo(-farLen, farLen * tanHalfA)
+        lineTo(-farLen, farLen)
+        lineTo(tipPad, farLen)
+        lineTo(tipPad, 0f)
+        close()
+    }
+
+    val stripHalfH = r * 1.08f
+    val stripDstH = (stripHalfH * 2f).roundToInt().coerceAtLeast(1)
+    val stripDstTop = (-stripHalfH).roundToInt()
+
+    val outerRimColor = lerp(accentColor, Color(0xFF14110F), 0.58f)
+    val outerRimWidth = (thicknessPx * 0.14f).coerceAtLeast(1.8f)
+
+    translate(left = pos.tipX, top = pos.tipY) {
+        rotate(degrees = pos.angleDeg, pivot = Offset.Zero) {
+            clipPath(unifiedPath) {
+                // 1. Shaft borderless interior (fills shaft, tail cap, and center tip area)
+                val shaftLeft = -segLen - r * 1.1f
+                val shaftW = (segLen + r * 2.3f).roundToInt().coerceAtLeast(1)
                 drawImage(
                     image = bitmap,
-                    srcOffset = IntOffset(capSrcW, 0),
-                    srcSize = IntSize(midSrcW, bitmap.height),
-                    dstOffset = IntOffset((leftX + capDstW).roundToInt() - 1, dstTop),
-                    dstSize = IntSize((midDstW.roundToInt() + 2).coerceAtLeast(1), dstH),
+                    srcOffset = IntOffset(capSrcW, innerTopY),
+                    srcSize = IntSize(midSrcW, innerH),
+                    dstOffset = IntOffset(shaftLeft.roundToInt(), stripDstTop),
+                    dstSize = IntSize(shaftW, stripDstH),
                     filterQuality = FilterQuality.High
                 )
+
+                // 2. Wing 1 borderless interior clipped to its exact upper miter wedge
+                clipPath(upperWedge) {
+                    rotate(degrees = 180f + wingAngleDeg, pivot = Offset.Zero) {
+                        val wLeft = -r * 1.8f
+                        val wW = (wingLenPx + r * 3.0f).roundToInt().coerceAtLeast(1)
+                        drawImage(
+                            image = bitmap,
+                            srcOffset = IntOffset(wingSrcX, innerTopY),
+                            srcSize = IntSize(wingSrcW, innerH),
+                            dstOffset = IntOffset(wLeft.roundToInt(), stripDstTop),
+                            dstSize = IntSize(wW, stripDstH),
+                            filterQuality = FilterQuality.High
+                        )
+                    }
+                }
+
+                // 3. Wing 2 borderless interior clipped to its exact lower miter wedge
+                clipPath(lowerWedge) {
+                    rotate(degrees = 180f - wingAngleDeg, pivot = Offset.Zero) {
+                        val wLeft = -r * 1.8f
+                        val wW = (wingLenPx + r * 3.0f).roundToInt().coerceAtLeast(1)
+                        drawImage(
+                            image = bitmap,
+                            srcOffset = IntOffset(wingSrcX, innerTopY),
+                            srcSize = IntSize(wingSrcW, innerH),
+                            dstOffset = IntOffset(wLeft.roundToInt(), stripDstTop),
+                            dstSize = IntSize(wW, stripDstH),
+                            filterQuality = FilterQuality.High
+                        )
+                    }
+                }
             }
-            // Right rounded cap (1:1 aspect ratio, never stretched)
-            drawImage(
-                image = bitmap,
-                srcOffset = IntOffset(bitmap.width - capSrcW, 0),
-                srcSize = IntSize(capSrcW, bitmap.height),
-                dstOffset = IntOffset((leftX + drawW - capDstW).roundToInt(), dstTop),
-                dstSize = IntSize(capDstW.roundToInt().coerceAtLeast(1), dstH),
-                filterQuality = FilterQuality.High
+
+            // 4. Single continuous outer rim stroke around the entire unified arrow
+            drawPath(
+                path = unifiedPath,
+                color = outerRimColor,
+                style = Stroke(
+                    width = outerRimWidth,
+                    join = StrokeJoin.Round,
+                    cap = StrokeCap.Round
+                )
             )
         }
     }

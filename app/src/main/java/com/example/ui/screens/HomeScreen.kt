@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
@@ -173,21 +174,28 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Single Infinite Lives Badge
+                    // Daily 5 Hearts Badge
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = Color(0xFF222226),
                         modifier = Modifier.testTag("home_hearts_chip")
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AllInclusive,
-                                contentDescription = "Infinite Lives",
-                                tint = Color(0xFFFF4081),
-                                modifier = Modifier.size(if (isCompactScreen) 18.dp else 20.dp)
+                                imageVector = Icons.Default.Favorite,
+                                contentDescription = "Daily Lives",
+                                tint = if (hearts > 0) Color(0xFFFF4081) else Color(0xFF777777),
+                                modifier = Modifier.size(if (isCompactScreen) 16.dp else 18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "$hearts/5",
+                                fontSize = if (isCompactScreen) 12.sp else 13.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White
                             )
                         }
                     }

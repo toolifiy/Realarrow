@@ -41,8 +41,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // AdManager is disabled for web preview / zero-ads mode
-        // com.example.util.AdManager.initialize(this)
+        com.example.util.AdManager.initialize(this)
         com.example.util.NetworkObserver.init(this)
 
         // Enable Edge-to-Edge with dark status bar icons and navigation bar buttons for clean white background
@@ -83,6 +82,8 @@ fun MainAppContent(
     val unlockedDotIds by viewModel.unlockedDotIds.collectAsState()
     val equippedDot by viewModel.equippedDot.collectAsState()
     val equippedDotId by viewModel.equippedDotId.collectAsState()
+    val trialSkinExpiries by viewModel.trialSkinExpiries.collectAsState()
+    val trialDotExpiries by viewModel.trialDotExpiries.collectAsState()
     val soundEnabled by viewModel.soundEnabled.collectAsState()
     val hapticEnabled by viewModel.hapticEnabled.collectAsState()
     val showArrow by viewModel.showArrow.collectAsState()
@@ -195,6 +196,25 @@ fun MainAppContent(
                         onRestartAfterOut = {
                             viewModel.restartAfterOut()
                         },
+                        onWatchRewardedForHeart = { onDone ->
+                            com.example.util.AdManager.showRewardedAd(
+                                activity = activity,
+                                onRewardEarned = { viewModel.onHeartAdRewarded() },
+                                onUnavailable = { reason ->
+                                    android.widget.Toast.makeText(
+                                        activity,
+                                        reason,
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                },
+                                onFinished = onDone
+                            )
+                        },
+                        onOutTimerExpired = {
+                            com.example.util.AdManager.showRestartInterstitial(activity) {
+                                viewModel.navigateTo(AppScreen.HOME)
+                            }
+                        },
                         onTipClicked = { reactionTimeMs, tipOffset ->
                             viewModel.onTipHit(reactionTimeMs, tipOffset)
                         },
@@ -217,6 +237,22 @@ fun MainAppContent(
                         equippedDotId = equippedDotId,
                         onBuyDot = { dot -> viewModel.buyDot(dot) },
                         onEquipDot = { dotId -> viewModel.equipDot(dotId) },
+                        trialSkinExpiries = trialSkinExpiries,
+                        trialDotExpiries = trialDotExpiries,
+                        onTrySkinAd = { skin ->
+                            com.example.util.AdManager.showRewardedAd(
+                                activity = activity,
+                                onRewardEarned = { viewModel.grantSkinTrial(skin) },
+                                onUnavailable = { reason -> viewModel.showMessage(reason) }
+                            )
+                        },
+                        onTryDotAd = { dot ->
+                            com.example.util.AdManager.showRewardedAd(
+                                activity = activity,
+                                onRewardEarned = { viewModel.grantDotTrial(dot) },
+                                onUnavailable = { reason -> viewModel.showMessage(reason) }
+                            )
+                        },
                         onBack = { viewModel.navigateTo(AppScreen.HOME) },
                         message = uiState.message,
                         onClearMessage = { viewModel.clearMessage() },

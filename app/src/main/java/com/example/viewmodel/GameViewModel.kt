@@ -69,6 +69,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     val unlockedDotIds: StateFlow<Set<String>> = repository.unlockedDotIds
     val equippedDotId: StateFlow<String> = repository.equippedDotId
+    val trialSkinExpiries: StateFlow<Map<String, Long>> = repository.trialSkinExpiries
+    val trialDotExpiries: StateFlow<Map<String, Long>> = repository.trialDotExpiries
 
     val equippedDot: StateFlow<DotSkin> = repository.equippedDotId
         .combine(repository.unlockedDotIds) { id, _ ->
@@ -183,16 +185,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun onMissedTap(offset: Offset) {
         respawnJob?.cancel()
         soundManager.playMissFeedback()
-        soundManager.playGameOverSound() // Play the distinct crash sound
+        repository.useHeart()
 
-        // In preview mode with infinite lives: Trigger out popup, which auto-restarts once countdown ends
-        _uiState.value = _uiState.value.copy(
-            isArrowVisible = false,
-            showReactionOverlay = false,
-            showCoinPopup = false,
-            showBrokenHeartOverlay = false,
-            showOutPopup = true
-        )
+        val remainingHearts = repository.hearts.value
+        if (remainingHearts > 0) {
+            _uiState.value = _uiState.value.copy(
+                isArrowVisible = false,
+                showReactionOverlay = false,
+                showCoinPopup = false,
+                showBrokenHeartOverlay = true,
+                showOutPopup = false
+            )
+            respawnJob = viewModelScope.launch {
+                delay(650L)
+                _uiState.value = _uiState.value.copy(
+                    isArrowVisible = true,
+                    showBrokenHeartOverlay = false
+                )
+            }
+        } else {
+            soundManager.playGameOverSound() // Play the distinct crash sound when out of hearts
+            _uiState.value = _uiState.value.copy(
+                isArrowVisible = false,
+                showReactionOverlay = false,
+                showCoinPopup = false,
+                showBrokenHeartOverlay = false,
+                showOutPopup = true
+            )
+        }
     }
 
     fun onTailHit(offset: Offset) {
@@ -203,15 +223,27 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(showOutPopup = false)
     }
 
-    fun restartAfterOut() {
+    fun onHeartAdRewarded() {
+        respawnJob?.cancel()
+        repository.addHeart(1)
         _uiState.value = _uiState.value.copy(
             showOutPopup = false,
+            showBrokenHeartOverlay = false,
             isArrowVisible = true
         )
     }
 
+    fun restartAfterOut() {
+        if (repository.hearts.value > 0) {
+            _uiState.value = _uiState.value.copy(
+                showOutPopup = false,
+                isArrowVisible = true
+            )
+        }
+    }
+
     fun onAdCompleted() {
-        restartAfterOut()
+        onHeartAdRewarded()
     }
 
     fun buySkin(skin: ArrowSkin) {
@@ -232,10 +264,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun equipSkin(skinId: String) {
-        if (unlockedSkinIds.value.contains(skinId)) {
+        if (unlockedSkinIds.value.contains(skinId) || repository.isSkinTrialActive(skinId)) {
             repository.equipSkin(skinId)
             soundManager.playSkinSelectSound()
         }
+    }
+
+    fun grantSkinTrial(skin: ArrowSkin) {
+        repository.grantSkinTrial(skin.id)
+        repository.equipSkin(skin.id)
+        soundManager.playSkinSelectSound()
+        _uiState.value = _uiState.value.copy(message = "${skin.name} unlocked for 24h!")
     }
 
     fun buyDot(dot: DotSkin) {
@@ -256,10 +295,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun equipDot(dotId: String) {
-        if (unlockedDotIds.value.contains(dotId)) {
+        if (unlockedDotIds.value.contains(dotId) || repository.isDotTrialActive(dotId)) {
             repository.equipDot(dotId)
             soundManager.playSkinSelectSound()
         }
+    }
+
+    fun grantDotTrial(dot: DotSkin) {
+        repository.grantDotTrial(dot.id)
+        repository.equipDot(dot.id)
+        soundManager.playSkinSelectSound()
+        _uiState.value = _uiState.value.copy(message = "${dot.name} unlocked for 24h!")
+    }
+
+    fun showMessage(text: String) {
+        _uiState.value = _uiState.value.copy(message = text)
     }
 
     fun clearMessage() {

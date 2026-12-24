@@ -30,17 +30,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -99,7 +103,12 @@ fun GameScreen(
     onTipClicked: (reactionTimeMs: Long, tipOffset: Offset) -> Unit,
     onMissClicked: (touchOffset: Offset) -> Unit,
     onBackToHome: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onWatchRewardedForHeart: (onDone: () -> Unit) -> Unit = { onDone ->
+        onRestartAfterOut()
+        onDone()
+    },
+    onOutTimerExpired: () -> Unit = onBackToHome
 ) {
     val view = LocalView.current
     var liveElapsedMs by remember { mutableLongStateOf(0L) }
@@ -176,20 +185,27 @@ fun GameScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Single Infinite Lives Badge
+                    // Daily 5 Hearts Badge
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = Color(0xFF222226)
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AllInclusive,
-                                contentDescription = "Infinite Lives",
-                                tint = Color(0xFFFF4081),
-                                modifier = Modifier.size(if (isCompactScreen) 18.dp else 20.dp)
+                                imageVector = Icons.Default.Favorite,
+                                contentDescription = "Daily Lives",
+                                tint = if (hearts > 0) Color(0xFFFF4081) else Color(0xFF777777),
+                                modifier = Modifier.size(if (isCompactScreen) 16.dp else 18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "$hearts/5",
+                                fontSize = if (isCompactScreen) 12.sp else 13.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White
                             )
                         }
                     }
@@ -377,39 +393,50 @@ fun GameScreen(
             }
         }
 
-        // 5. OUT OF HEARTS 3-SECOND SUPPORT & RESTART POPUP
+        // 5. OUT OF HEARTS POPUP — 5s countdown + Rewarded Ad (+1 Heart) or Interstitial break on timeout
         if (showOutPopup) {
-            val totalCountdownSeconds = 3.0f
+            val context = LocalContext.current
+            val totalCountdownSeconds = 5.0f
             var countdownValue by remember { mutableFloatStateOf(totalCountdownSeconds) }
+            var isAdStarting by remember { mutableStateOf(false) }
+            var timerTriggered by remember { mutableStateOf(false) }
             var animatedScale by remember { mutableFloatStateOf(0.85f) }
             var animatedAlpha by remember { mutableFloatStateOf(0f) }
 
             LaunchedEffect(Unit) {
+                com.example.util.AdManager.preloadRewarded(context)
+                com.example.util.AdManager.preloadInterstitial(context)
+
                 val animDuration = 220f
                 val animStart = System.currentTimeMillis()
-                launch {
-                    while (isActive) {
-                        val elapsed = System.currentTimeMillis() - animStart
-                        if (elapsed >= animDuration) {
-                            animatedScale = 1.0f
-                            animatedAlpha = 1.0f
-                            break
-                        }
-                        val progress = elapsed / animDuration
-                        animatedScale = 0.85f + 0.15f * progress
-                        animatedAlpha = progress
-                        delay(16L)
+                while (isActive) {
+                    val elapsed = System.currentTimeMillis() - animStart
+                    if (elapsed >= animDuration) {
+                        animatedScale = 1.0f
+                        animatedAlpha = 1.0f
+                        break
                     }
-                }
-
-                val startTime = System.currentTimeMillis()
-                while (countdownValue > 0f && isActive) {
+                    val progress = elapsed / animDuration
+                    animatedScale = 0.85f + 0.15f * progress
+                    animatedAlpha = progress
                     delay(16L)
-                    val passed = (System.currentTimeMillis() - startTime) / 1000f
-                    countdownValue = (totalCountdownSeconds - passed).coerceAtLeast(0f)
                 }
-                if (isActive) {
-                    onRestartAfterOut()
+            }
+
+            // 5-second countdown: stops immediately when user taps Watch Ad; if ignored, ends round with Interstitial break
+            LaunchedEffect(isAdStarting) {
+                if (isAdStarting || timerTriggered) return@LaunchedEffect
+                val startRemaining = countdownValue
+                val startTime = System.currentTimeMillis()
+                while (countdownValue > 0f && isActive && !isAdStarting) {
+                    delay(32L)
+                    val passed = (System.currentTimeMillis() - startTime) / 1000f
+                    countdownValue = (startRemaining - passed).coerceAtLeast(0f)
+                }
+                if (isActive && !isAdStarting && !timerTriggered && countdownValue <= 0f) {
+                    timerTriggered = true
+                    isAdStarting = true
+                    onOutTimerExpired()
                 }
             }
 
@@ -454,7 +481,7 @@ fun GameScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "YOU ARE OUT!",
+                            text = "OUT OF HEARTS!",
                             fontSize = if (isCompactScreen) 18.sp else 22.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 1.5.sp,
@@ -463,50 +490,108 @@ fun GameScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        Text(
-                            text = "You missed the arrow tip! Stay sharp and try again.",
-                            fontSize = if (isCompactScreen) 13.sp else 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF555555),
-                            textAlign = TextAlign.Center,
-                            lineHeight = 20.sp,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
+                        // Prominent 5-second countdown pill
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = Color(0xFFF3F3F5)
+                            color = Color(0xFFFFEBEE),
+                            border = BorderStroke(1.dp, Color(0x44E53935))
                         ) {
                             Text(
-                                text = String.format(Locale.US, "⏱️ Restarting in %.1fs", countdownValue),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF333333),
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                text = String.format(Locale.US, "⏱ %.1fs left", countdownValue),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFFD32F2F),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            text = "Watch a rewarded ad now to get +1 heart and keep playing, or the round ends when the timer hits 0.",
+                            fontSize = if (isCompactScreen) 12.sp else 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF555555),
+                            textAlign = TextAlign.Center,
+                            lineHeight = 19.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(18.dp))
 
                         Button(
-                            onClick = { onRestartAfterOut() },
+                            onClick = {
+                                if (!isAdStarting && !timerTriggered) {
+                                    isAdStarting = true
+                                    onWatchRewardedForHeart {
+                                        isAdStarting = false
+                                    }
+                                }
+                            },
+                            enabled = !isAdStarting,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF111111),
-                                contentColor = Color.White
+                                contentColor = Color.White,
+                                disabledContainerColor = Color(0xFF444444),
+                                disabledContentColor = Color.White
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(50.dp)
                                 .testTag("out_popup_ok_button")
                         ) {
+                            if (isAdStarting) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "LOADING AD...",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.sp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFFD54F),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "WATCH AD (+1 HEART)",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.8.sp
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        TextButton(
+                            onClick = {
+                                if (!isAdStarting) {
+                                    timerTriggered = true
+                                    onBackToHome()
+                                }
+                            },
+                            enabled = !isAdStarting,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("out_popup_exit_button")
+                        ) {
                             Text(
-                                text = "OK / RESTART NOW",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.sp
+                                text = "EXIT TO HOME",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF666666),
+                                letterSpacing = 0.8.sp
                             )
                         }
                     }

@@ -100,10 +100,12 @@ import androidx.compose.ui.unit.sp
 import com.example.model.ArrowCollection
 import com.example.model.ArrowSkin
 import com.example.model.ArrowSkinCatalog
+import com.example.model.DotCollection
 import com.example.model.DotSkin
 import com.example.model.DotSkinCatalog
 import com.example.ui.components.ArrowPosition
 import com.example.ui.components.drawSkinObject
+import com.example.ui.components.drawThemedDot
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -123,9 +125,18 @@ fun ShopScreen(
     onBack: () -> Unit,
     message: String?,
     onClearMessage: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    trialSkinExpiries: Map<String, Long> = emptyMap(),
+    trialDotExpiries: Map<String, Long> = emptyMap(),
+    onTrySkinAd: (ArrowSkin) -> Unit = {},
+    onTryDotAd: (DotSkin) -> Unit = {}
 ) {
     var activeTab by remember { mutableStateOf(ShopTab.ARROW) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    LaunchedEffect(Unit) {
+        com.example.util.AdManager.preloadRewarded(context)
+    }
 
     // Keeps track of currently selected item for previewing in hero banner
     var previewSkin by remember(equippedSkinId) {
@@ -180,8 +191,16 @@ fun ShopScreen(
                 .sortedBy { it.price }
         }
 
-        val sortedDotSkins = remember {
-            DotSkinCatalog.allSkins.sortedBy { it.price }
+        val classicDotSkins = remember {
+            DotSkinCatalog.allSkins
+                .filter { it.collection == DotCollection.CLASSIC_DOTS }
+                .sortedBy { it.price }
+        }
+
+        val vortexDotSkins = remember {
+            DotSkinCatalog.allSkins
+                .filter { it.collection == DotCollection.VORTEX_DOTS }
+                .sortedBy { it.price }
         }
 
         // Fixed header + category tabs + pinned preview hero; only the skin list underneath scrolls
@@ -346,10 +365,25 @@ fun ShopScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 ) {
+                    val nowMs = System.currentTimeMillis()
                     if (tab == ShopTab.ARROW) {
-                        ArrowPreviewHero(skin = previewSkin, isCompact = isCompactScreen)
+                        val previewTrialExpiry = trialSkinExpiries[previewSkin.id] ?: 0L
+                        val canTrySkin = !unlockedSkinIds.contains(previewSkin.id) && previewTrialExpiry <= nowMs
+                        ArrowPreviewHero(
+                            skin = previewSkin,
+                            isCompact = isCompactScreen,
+                            canTryWithAd = canTrySkin,
+                            onTryWithAd = { onTrySkinAd(previewSkin) }
+                        )
                     } else {
-                        DotPreviewHero(dot = previewDot, isCompact = isCompactScreen)
+                        val previewTrialExpiry = trialDotExpiries[previewDot.id] ?: 0L
+                        val canTryDot = !unlockedDotIds.contains(previewDot.id) && previewTrialExpiry <= nowMs
+                        DotPreviewHero(
+                            dot = previewDot,
+                            isCompact = isCompactScreen,
+                            canTryWithAd = canTryDot,
+                            onTryWithAd = { onTryDotAd(previewDot) }
+                        )
                     }
                 }
             }
@@ -399,9 +433,13 @@ fun ShopScreen(
                         }
 
                         items(classicArrowSkins, key = { it.id }) { skin ->
-                            val isUnlocked = unlockedSkinIds.contains(skin.id)
+                            val nowMs = System.currentTimeMillis()
+                            val trialExpiry = trialSkinExpiries[skin.id] ?: 0L
+                            val isTrialActive = trialExpiry > nowMs
+                            val isUnlocked = unlockedSkinIds.contains(skin.id) || isTrialActive
                             val isEquipped = equippedSkinId == skin.id
                             val isSelected = previewSkin.id == skin.id
+                            val trialHoursLeft = if (isTrialActive) (((trialExpiry - nowMs) / 3600_000L) + 1L).coerceAtMost(24L) else null
 
                             SkinItemCard(
                                 name = skin.name,
@@ -411,6 +449,7 @@ fun ShopScreen(
                                 isEquipped = isEquipped,
                                 isSelected = isSelected,
                                 userCoins = coins,
+                                trialHoursLeft = trialHoursLeft,
                                 previewContent = {
                                     SingleArrowStaticCanvas(
                                         skin = skin,
@@ -443,9 +482,13 @@ fun ShopScreen(
                         }
 
                         items(elementalArrowSkins, key = { it.id }) { skin ->
-                            val isUnlocked = unlockedSkinIds.contains(skin.id)
+                            val nowMs = System.currentTimeMillis()
+                            val trialExpiry = trialSkinExpiries[skin.id] ?: 0L
+                            val isTrialActive = trialExpiry > nowMs
+                            val isUnlocked = unlockedSkinIds.contains(skin.id) || isTrialActive
                             val isEquipped = equippedSkinId == skin.id
                             val isSelected = previewSkin.id == skin.id
+                            val trialHoursLeft = if (isTrialActive) (((trialExpiry - nowMs) / 3600_000L) + 1L).coerceAtMost(24L) else null
 
                             SkinItemCard(
                                 name = skin.name,
@@ -455,6 +498,7 @@ fun ShopScreen(
                                 isEquipped = isEquipped,
                                 isSelected = isSelected,
                                 userCoins = coins,
+                                trialHoursLeft = trialHoursLeft,
                                 previewContent = {
                                     SingleArrowStaticCanvas(
                                         skin = skin,
@@ -487,9 +531,13 @@ fun ShopScreen(
                         }
 
                         items(forgedArrowSkins, key = { it.id }) { skin ->
-                            val isUnlocked = unlockedSkinIds.contains(skin.id)
+                            val nowMs = System.currentTimeMillis()
+                            val trialExpiry = trialSkinExpiries[skin.id] ?: 0L
+                            val isTrialActive = trialExpiry > nowMs
+                            val isUnlocked = unlockedSkinIds.contains(skin.id) || isTrialActive
                             val isEquipped = equippedSkinId == skin.id
                             val isSelected = previewSkin.id == skin.id
+                            val trialHoursLeft = if (isTrialActive) (((trialExpiry - nowMs) / 3600_000L) + 1L).coerceAtMost(24L) else null
 
                             SkinItemCard(
                                 name = skin.name,
@@ -499,6 +547,7 @@ fun ShopScreen(
                                 isEquipped = isEquipped,
                                 isSelected = isSelected,
                                 userCoins = coins,
+                                trialHoursLeft = trialHoursLeft,
                                 previewContent = {
                                     SingleArrowStaticCanvas(
                                         skin = skin,
@@ -531,9 +580,13 @@ fun ShopScreen(
                         }
 
                         items(mythicArrowSkins, key = { it.id }) { skin ->
-                            val isUnlocked = unlockedSkinIds.contains(skin.id)
+                            val nowMs = System.currentTimeMillis()
+                            val trialExpiry = trialSkinExpiries[skin.id] ?: 0L
+                            val isTrialActive = trialExpiry > nowMs
+                            val isUnlocked = unlockedSkinIds.contains(skin.id) || isTrialActive
                             val isEquipped = equippedSkinId == skin.id
                             val isSelected = previewSkin.id == skin.id
+                            val trialHoursLeft = if (isTrialActive) (((trialExpiry - nowMs) / 3600_000L) + 1L).coerceAtMost(24L) else null
 
                             SkinItemCard(
                                 name = skin.name,
@@ -543,6 +596,7 @@ fun ShopScreen(
                                 isEquipped = isEquipped,
                                 isSelected = isSelected,
                                 userCoins = coins,
+                                trialHoursLeft = trialHoursLeft,
                                 previewContent = {
                                     SingleArrowStaticCanvas(
                                         skin = skin,
@@ -585,21 +639,23 @@ fun ShopScreen(
                             }
                         }
                     } else {
-                        item(key = "header_dot_designs") {
-                            Text(
-                                text = "DOT DESIGNS (${sortedDotSkins.size})",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp,
-                                color = Color(0xFF666666),
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        item(key = "header_classic_dots") {
+                            ArrowCollectionHeader(
+                                title = DotCollection.CLASSIC_DOTS.title,
+                                subtitle = DotCollection.CLASSIC_DOTS.subtitle,
+                                count = classicDotSkins.size,
+                                capacity = DotCollection.CLASSIC_DOTS.capacity
                             )
                         }
 
-                        items(sortedDotSkins, key = { it.id }) { dot ->
-                            val isUnlocked = unlockedDotIds.contains(dot.id)
+                        items(classicDotSkins, key = { it.id }) { dot ->
+                            val nowMs = System.currentTimeMillis()
+                            val trialExpiry = trialDotExpiries[dot.id] ?: 0L
+                            val isTrialActive = trialExpiry > nowMs
+                            val isUnlocked = unlockedDotIds.contains(dot.id) || isTrialActive
                             val isEquipped = equippedDotId == dot.id
                             val isSelected = previewDot.id == dot.id
+                            val trialHoursLeft = if (isTrialActive) (((trialExpiry - nowMs) / 3600_000L) + 1L).coerceAtMost(24L) else null
 
                             SkinItemCard(
                                 name = dot.name,
@@ -609,6 +665,7 @@ fun ShopScreen(
                                 isEquipped = isEquipped,
                                 isSelected = isSelected,
                                 userCoins = coins,
+                                trialHoursLeft = trialHoursLeft,
                                 previewContent = {
                                     SingleDotStaticCanvas(
                                         dot = dot,
@@ -625,6 +682,73 @@ fun ShopScreen(
                                     onEquipDot(dot.id)
                                 }
                             )
+                        }
+
+                        item(key = "header_vortex_dots") {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            ArrowCollectionHeader(
+                                title = DotCollection.VORTEX_DOTS.title,
+                                subtitle = DotCollection.VORTEX_DOTS.subtitle,
+                                count = vortexDotSkins.size,
+                                capacity = DotCollection.VORTEX_DOTS.capacity
+                            )
+                        }
+
+                        items(vortexDotSkins, key = { it.id }) { dot ->
+                            val nowMs = System.currentTimeMillis()
+                            val trialExpiry = trialDotExpiries[dot.id] ?: 0L
+                            val isTrialActive = trialExpiry > nowMs
+                            val isUnlocked = unlockedDotIds.contains(dot.id) || isTrialActive
+                            val isEquipped = equippedDotId == dot.id
+                            val isSelected = previewDot.id == dot.id
+                            val trialHoursLeft = if (isTrialActive) (((trialExpiry - nowMs) / 3600_000L) + 1L).coerceAtMost(24L) else null
+
+                            SkinItemCard(
+                                name = dot.name,
+                                description = dot.description,
+                                price = dot.price,
+                                isUnlocked = isUnlocked,
+                                isEquipped = isEquipped,
+                                isSelected = isSelected,
+                                userCoins = coins,
+                                trialHoursLeft = trialHoursLeft,
+                                previewContent = {
+                                    SingleDotStaticCanvas(
+                                        dot = dot,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                },
+                                onSelect = { previewDot = dot },
+                                onBuy = {
+                                    previewDot = dot
+                                    onBuyDot(dot)
+                                },
+                                onEquip = {
+                                    previewDot = dot
+                                    onEquipDot(dot.id)
+                                }
+                            )
+                        }
+
+                        if (vortexDotSkins.size < DotCollection.VORTEX_DOTS.capacity) {
+                            item(key = "vortex_dots_coming_soon") {
+                                val remaining = DotCollection.VORTEX_DOTS.capacity - vortexDotSkins.size
+                                Card(
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F3F7)),
+                                    border = BorderStroke(1.dp, Color(0x14000000)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "$remaining more Vortex dots coming soon",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF777777),
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 12.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -684,7 +808,12 @@ private fun ArrowCollectionHeader(
 }
 
 @Composable
-private fun ArrowPreviewHero(skin: ArrowSkin, isCompact: Boolean = false) {
+private fun ArrowPreviewHero(
+    skin: ArrowSkin,
+    isCompact: Boolean = false,
+    canTryWithAd: Boolean = false,
+    onTryWithAd: () -> Unit = {}
+) {
     val infiniteTransition = rememberInfiniteTransition(label = "hero_rotate")
     val rotationDeg by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -729,19 +858,36 @@ private fun ArrowPreviewHero(skin: ArrowSkin, isCompact: Boolean = false) {
 
             Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
 
-            Text(
-                text = skin.name,
-                fontSize = if (isCompact) 14.sp else 18.sp,
-                fontWeight = FontWeight.Black,
-                maxLines = 1,
-                color = Color(0xFF111111)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = skin.name,
+                    fontSize = if (isCompact) 14.sp else 18.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    color = Color(0xFF111111)
+                )
+                if (canTryWithAd) {
+                    TryWithAdPill(
+                        isCompact = isCompact,
+                        onClick = onTryWithAd,
+                        testTag = "try_arrow_ad_button"
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun DotPreviewHero(dot: DotSkin, isCompact: Boolean = false) {
+private fun DotPreviewHero(
+    dot: DotSkin,
+    isCompact: Boolean = false,
+    canTryWithAd: Boolean = false,
+    onTryWithAd: () -> Unit = {}
+) {
     val infiniteTransition = rememberInfiniteTransition(label = "dot_hero")
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 0.85f,
@@ -752,20 +898,18 @@ private fun DotPreviewHero(dot: DotSkin, isCompact: Boolean = false) {
         ),
         label = "dot_pulse"
     )
-    val dotRotationDeg = if (dot.rotatesClockwise) {
-        val rot by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
+    val dotRotationDeg by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = if (dot.rotatesClockwise) 2600 else 6000,
+                easing = LinearEasing
             ),
-            label = "dot_hero_spin_cw"
-        )
-        rot
-    } else {
-        0f
-    }
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "dot_hero_spin_continuous"
+    )
 
     Card(
         shape = RoundedCornerShape(if (isCompact) 16.dp else 24.dp),
@@ -800,12 +944,62 @@ private fun DotPreviewHero(dot: DotSkin, isCompact: Boolean = false) {
 
             Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 8.dp))
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = dot.name,
+                    fontSize = if (isCompact) 14.sp else 18.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    color = Color(0xFF111111)
+                )
+                if (canTryWithAd) {
+                    TryWithAdPill(
+                        isCompact = isCompact,
+                        onClick = onTryWithAd,
+                        testTag = "try_dot_ad_button"
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TryWithAdPill(
+    isCompact: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFF111111),
+        modifier = Modifier.testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (isCompact) 8.dp else 10.dp,
+                vertical = if (isCompact) 4.dp else 6.dp
+            ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.PlayArrow,
+                contentDescription = "Watch ad for 24h trial",
+                tint = Color(0xFFFFD54F),
+                modifier = Modifier.size(if (isCompact) 14.dp else 16.dp)
+            )
+            Spacer(modifier = Modifier.width(3.dp))
             Text(
-                text = dot.name,
-                fontSize = if (isCompact) 14.sp else 18.sp,
+                text = "TRY 24H",
+                fontSize = if (isCompact) 10.sp else 11.sp,
                 fontWeight = FontWeight.Black,
-                maxLines = 1,
-                color = Color(0xFF111111)
+                letterSpacing = 0.5.sp,
+                color = Color.White,
+                maxLines = 1
             )
         }
     }
@@ -820,6 +1014,7 @@ private fun SkinItemCard(
     isEquipped: Boolean,
     isSelected: Boolean,
     userCoins: Int,
+    trialHoursLeft: Long? = null,
     previewContent: @Composable () -> Unit,
     onSelect: () -> Unit,
     onBuy: () -> Unit,
@@ -957,15 +1152,15 @@ private fun SkinItemCard(
                 ) { state ->
                     when (state) {
                         2 -> Text(
-                            text = "Equipped",
+                            text = if (trialHoursLeft != null) "Equipped • ${trialHoursLeft}h trial" else "Equipped",
                             fontSize = 11.sp,
                             color = Color(0xFF00C853),
                             fontWeight = FontWeight.Bold
                         )
                         1 -> Text(
-                            text = "Unlocked",
+                            text = if (trialHoursLeft != null) "Trial • ${trialHoursLeft}h left" else "Unlocked",
                             fontSize = 11.sp,
-                            color = Color(0xFF00C853),
+                            color = if (trialHoursLeft != null) Color(0xFFEF6C00) else Color(0xFF00C853),
                             fontWeight = FontWeight.Bold
                         )
                         else -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1096,20 +1291,19 @@ fun SingleArrowStaticCanvas(
     val tipPulseScale: Float
     if (showDot) {
         val dotTransition = rememberInfiniteTransition(label = "arrow_tip_dot_anim")
-        dotRotationDeg = if (dotSkin.rotatesClockwise) {
-            val rot by dotTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(2600, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
+        val rot by dotTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = if (dotSkin.rotatesClockwise) 2600 else 6000,
+                    easing = LinearEasing
                 ),
-                label = "arrow_tip_dot_spin_cw"
-            )
-            rot
-        } else {
-            0f
-        }
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "arrow_tip_dot_spin_continuous"
+        )
+        dotRotationDeg = rot
         val pulse by dotTransition.animateFloat(
             initialValue = 0.88f,
             targetValue = 1.18f,
@@ -1250,308 +1444,15 @@ fun SingleDotStaticCanvas(
         val coreRadiusPx = with(density) { 6.dp.toPx() }
 
         scale(scaleX = renderScale, scaleY = renderScale, pivot = centerOffset) {
-            when (dot.style) {
-            com.example.model.DotStyle.CLASSIC_TARGET -> {
-                val orbR = coreRadiusPx * (1.72f + (pulseScale - 1f) * 0.18f)
-                val outerHaloR = orbR * (1.42f + (pulseScale - 1f) * 0.16f)
-                val rimStroke = with(density) { 1.15.dp.toPx() }
-                // Soft radiant red outer glow matching user reference
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to dot.glowColor.copy(alpha = 0.85f),
-                            0.46f to dot.glowColor.copy(alpha = 0.55f),
-                            0.74f to dot.glowColor.copy(alpha = 0.20f),
-                            1.0f to Color.Transparent
-                        ),
-                        center = centerOffset,
-                        radius = outerHaloR
-                    ),
-                    radius = outerHaloR,
-                    center = centerOffset
-                )
-                // Vivid solid scarlet orb core
-                drawCircle(
-                    color = dot.centerColor,
-                    radius = orbR,
-                    center = centerOffset
-                )
-                // Crisp dark maroon outer rim ring
-                drawCircle(
-                    color = dot.accentColor,
-                    radius = orbR,
-                    center = centerOffset,
-                    style = Stroke(width = rimStroke)
-                )
-            }
-            com.example.model.DotStyle.CROSSHAIR -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dot.glowColor, radius = coreRadiusPx * 1.8f, center = centerOffset, style = Stroke(width = with(density) { 1.2.dp.toPx() }))
-                val arm = coreRadiusPx * 2.4f
-                drawLine(color = dot.glowColor, start = Offset(cX - arm, cY), end = Offset(cX + arm, cY), strokeWidth = with(density) { 1.5.dp.toPx() })
-                drawLine(color = dot.glowColor, start = Offset(cX, cY - arm), end = Offset(cX, cY + arm), strokeWidth = with(density) { 1.5.dp.toPx() })
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.6f, center = centerOffset)
-            }
-            com.example.model.DotStyle.PULSE_RINGS -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.25f), radius = glowRadiusPx * 1.3f, center = centerOffset)
-                drawCircle(color = dot.glowColor.copy(alpha = 0.5f), radius = glowRadiusPx * 0.85f, center = centerOffset, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx, center = centerOffset)
-            }
-            com.example.model.DotStyle.ENERGY_ORB -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.45f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dot.accentColor.copy(alpha = 0.8f), radius = coreRadiusPx * 1.4f, center = centerOffset)
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.9f, center = centerOffset)
-            }
-            com.example.model.DotStyle.STAR_CORE -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.4f), radius = glowRadiusPx, center = centerOffset)
-                val rayLength = coreRadiusPx * 3.2f * pulseScale
-                drawLine(color = dot.glowColor, start = Offset(cX - rayLength, cY), end = Offset(cX + rayLength, cY), strokeWidth = with(density) { 2.dp.toPx() }, cap = StrokeCap.Round)
-                drawLine(color = dot.glowColor, start = Offset(cX, cY - rayLength), end = Offset(cX, cY + rayLength), strokeWidth = with(density) { 2.dp.toPx() }, cap = StrokeCap.Round)
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 1.1f, center = centerOffset)
-            }
-            com.example.model.DotStyle.DIAMOND_CRYSTAL -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                val diamondPath = Path().apply {
-                    moveTo(cX, cY - coreRadiusPx * 1.8f)
-                    lineTo(cX + coreRadiusPx * 1.5f, cY)
-                    lineTo(cX, cY + coreRadiusPx * 1.8f)
-                    lineTo(cX - coreRadiusPx * 1.5f, cY)
-                    close()
-                }
-                drawPath(path = diamondPath, color = dot.glowColor, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.7f, center = centerOffset)
-            }
-            com.example.model.DotStyle.BIOHAZARD -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dot.glowColor, radius = coreRadiusPx * 1.8f, center = centerOffset, style = Stroke(width = with(density) { 2.dp.toPx() }))
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.9f, center = centerOffset)
-            }
-            com.example.model.DotStyle.CYBER_CHIP -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                drawRect(color = dot.glowColor, topLeft = Offset(cX - coreRadiusPx * 1.2f, cY - coreRadiusPx * 1.2f), size = androidx.compose.ui.geometry.Size(coreRadiusPx * 2.4f, coreRadiusPx * 2.4f), style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.6f, center = centerOffset)
-            }
-            com.example.model.DotStyle.BLACK_HOLE -> {
-                drawCircle(brush = Brush.radialGradient(listOf(dot.centerColor, dot.glowColor, Color.Transparent), center = centerOffset, radius = glowRadiusPx * 1.3f), radius = glowRadiusPx * 1.3f, center = centerOffset)
-                drawCircle(color = Color(0xFF111122), radius = coreRadiusPx * 1.1f, center = centerOffset)
-                drawCircle(color = dot.glowColor, radius = coreRadiusPx * 1.2f, center = centerOffset, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-            }
-            com.example.model.DotStyle.LOTUS_ZEN -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                for (i in 0 until 6) {
-                    val ang = Math.toRadians((i * 60).toDouble())
-                    val px = (cX + coreRadiusPx * 1.2f * Math.cos(ang)).toFloat()
-                    val py = (cY + coreRadiusPx * 1.2f * Math.sin(ang)).toFloat()
-                    drawCircle(color = dot.glowColor, radius = coreRadiusPx * 0.5f, center = Offset(px, py))
-                }
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.8f, center = centerOffset)
-            }
-            com.example.model.DotStyle.HEART_PULSE -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                val heartPath = Path().apply {
-                    moveTo(cX, cY + coreRadiusPx * 0.5f)
-                    lineTo(cX - coreRadiusPx * 1.4f, cY - coreRadiusPx * 0.8f)
-                    lineTo(cX - coreRadiusPx * 0.7f, cY - coreRadiusPx * 1.7f)
-                    lineTo(cX, cY - coreRadiusPx * 0.6f)
-                    lineTo(cX + coreRadiusPx * 0.7f, cY - coreRadiusPx * 1.7f)
-                    lineTo(cX + coreRadiusPx * 1.4f, cY - coreRadiusPx * 0.8f)
-                    close()
-                }
-                drawPath(path = heartPath, color = dot.glowColor)
-            }
-            com.example.model.DotStyle.RADAR_SWEEP -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.7f), radius = coreRadiusPx * 2.2f * pulseScale, center = centerOffset, style = Stroke(width = with(density) { 1.dp.toPx() }))
-                val lineOffset = coreRadiusPx * 2.8f
-                drawLine(color = dot.glowColor, start = Offset(cX - lineOffset, cY), end = Offset(cX + lineOffset, cY), strokeWidth = with(density) { 0.75.dp.toPx() })
-                drawLine(color = dot.glowColor, start = Offset(cX, cY - lineOffset), end = Offset(cX, cY + lineOffset), strokeWidth = with(density) { 0.75.dp.toPx() })
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.6f, center = centerOffset)
-            }
-            com.example.model.DotStyle.SUN_FLARE -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx * 1.3f, center = centerOffset)
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 1.3f * pulseScale, center = centerOffset)
-            }
-            com.example.model.DotStyle.MAGIC_RUNE -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dot.glowColor, radius = coreRadiusPx * 1.8f, center = centerOffset, style = Stroke(width = with(density) { 1.2.dp.toPx() }))
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.8f, center = centerOffset)
-            }
-            com.example.model.DotStyle.SHIELD_AEGIS -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.32f), radius = glowRadiusPx, center = centerOffset)
-                val shieldPath = Path().apply {
-                    moveTo(cX, cY - coreRadiusPx * 1.8f)
-                    lineTo(cX + coreRadiusPx * 1.4f, cY - coreRadiusPx * 0.9f)
-                    lineTo(cX + coreRadiusPx * 1.1f, cY + coreRadiusPx * 1.3f)
-                    lineTo(cX, cY + coreRadiusPx * 2.1f)
-                    lineTo(cX - coreRadiusPx * 1.1f, cY + coreRadiusPx * 1.3f)
-                    lineTo(cX - coreRadiusPx * 1.4f, cY - coreRadiusPx * 0.9f)
-                    close()
-                }
-                drawPath(path = shieldPath, color = dot.glowColor)
-                drawPath(path = shieldPath, color = Color.White, style = Stroke(width = with(density) { 1.2.dp.toPx() }))
-            }
-            com.example.model.DotStyle.SKULL_VIPER -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 1.2f, center = centerOffset)
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.3f, center = Offset(cX - coreRadiusPx * 0.5f, cY - coreRadiusPx * 0.2f))
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.3f, center = Offset(cX + coreRadiusPx * 0.5f, cY - coreRadiusPx * 0.2f))
-            }
-            com.example.model.DotStyle.YIN_YANG -> {
-                val rad = coreRadiusPx * 1.8f
-                drawCircle(color = Color.Black, radius = rad, center = centerOffset)
-                drawCircle(color = Color.White, radius = rad, center = centerOffset, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                drawCircle(color = Color.White, radius = rad * 0.5f, center = Offset(cX, cY - rad * 0.5f))
-                drawCircle(color = Color.Black, radius = rad * 0.5f, center = Offset(cX, cY + rad * 0.5f))
-            }
-            com.example.model.DotStyle.NEO_HEXAGON -> {
-                val hexPath = Path()
-                val radius = coreRadiusPx * 2.2f * pulseScale
-                for (i in 0..5) {
-                    val angle = Math.toRadians((i * 60).toDouble())
-                    val hx = (cX + radius * Math.cos(angle)).toFloat()
-                    val hy = (cY + radius * Math.sin(angle)).toFloat()
-                    if (i == 0) hexPath.moveTo(hx, hy) else hexPath.lineTo(hx, hy)
-                }
-                hexPath.close()
-                drawPath(path = hexPath, color = dot.glowColor, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx, center = centerOffset)
-            }
-            com.example.model.DotStyle.EMERALD_GEM -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 1.2f, center = centerOffset)
-                drawCircle(color = Color.White.copy(alpha = 0.6f), radius = coreRadiusPx * 0.4f, center = Offset(cX - coreRadiusPx * 0.4f, cY - coreRadiusPx * 0.4f))
-            }
-            com.example.model.DotStyle.SUPERNOVA_BLAST -> {
-                drawCircle(brush = Brush.sweepGradient(listOf(Color(0xFFE040FB), Color(0xFF00E5FF), Color(0xFFFFEA00), Color(0xFFE040FB)), center = centerOffset), radius = coreRadiusPx * 2.2f, center = centerOffset)
-                drawCircle(color = Color.White.copy(alpha = 0.7f), radius = coreRadiusPx * 1.1f, center = centerOffset)
-            }
-            com.example.model.DotStyle.ANCIENT_EYE -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                val eyeWidth = coreRadiusPx * 2.2f
-                val eyeHeight = coreRadiusPx * 1.2f
-                val eyePath = Path().apply {
-                    moveTo(cX - eyeWidth, cY)
-                    quadraticTo(cX, cY - eyeHeight, cX + eyeWidth, cY)
-                    quadraticTo(cX, cY + eyeHeight, cX - eyeWidth, cY)
-                    close()
-                }
-                drawPath(path = eyePath, color = dot.centerColor, style = Stroke(width = with(density) { 1.8.dp.toPx() }))
-                drawCircle(color = dot.glowColor, radius = coreRadiusPx * 0.7f, center = centerOffset)
-                drawCircle(color = dot.accentColor, radius = coreRadiusPx * 0.35f, center = centerOffset)
-            }
-            com.example.model.DotStyle.SNOWFLAKE_ICE -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.3f), radius = glowRadiusPx, center = centerOffset)
-                val armLen = coreRadiusPx * 2.2f * pulseScale
-                for (i in 0 until 6) {
-                    val ang = Math.toRadians((i * 60).toDouble())
-                    val endX = (cX + armLen * Math.cos(ang)).toFloat()
-                    val endY = (cY + armLen * Math.sin(ang)).toFloat()
-                    drawLine(color = dot.glowColor, start = centerOffset, end = Offset(endX, endY), strokeWidth = with(density) { 1.6.dp.toPx() }, cap = StrokeCap.Round)
-                    val midX = (cX + armLen * 0.6f * Math.cos(ang)).toFloat()
-                    val midY = (cY + armLen * 0.6f * Math.sin(ang)).toFloat()
-                    val pAng1 = ang + Math.PI / 4
-                    val pAng2 = ang - Math.PI / 4
-                    val pLen = armLen * 0.35f
-                    drawLine(color = dot.accentColor, start = Offset(midX, midY), end = Offset((midX + pLen * Math.cos(pAng1)).toFloat(), (midY + pLen * Math.sin(pAng1)).toFloat()), strokeWidth = with(density) { 1.2.dp.toPx() })
-                    drawLine(color = dot.accentColor, start = Offset(midX, midY), end = Offset((midX + pLen * Math.cos(pAng2)).toFloat(), (midY + pLen * Math.sin(pAng2)).toFloat()), strokeWidth = with(density) { 1.2.dp.toPx() })
-                }
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.5f, center = centerOffset)
-            }
-            com.example.model.DotStyle.FIRE_COMET -> {
-                drawCircle(brush = Brush.radialGradient(listOf(dot.accentColor, dot.glowColor, Color.Transparent), center = centerOffset, radius = glowRadiusPx * 1.2f), radius = glowRadiusPx * 1.2f, center = centerOffset)
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 1.3f * pulseScale, center = centerOffset)
-                drawCircle(color = dot.accentColor, radius = coreRadiusPx * 0.6f, center = centerOffset)
-            }
-            com.example.model.DotStyle.SHURIKEN_STAR -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.25f), radius = glowRadiusPx, center = centerOffset)
-                val sPath = Path()
-                val outerR = coreRadiusPx * 2.2f * pulseScale
-                val innerR = coreRadiusPx * 0.7f
-                for (i in 0 until 8) {
-                    val r = if (i % 2 == 0) outerR else innerR
-                    val ang = Math.toRadians((i * 45).toDouble())
-                    val px = (cX + r * Math.cos(ang)).toFloat()
-                    val py = (cY + r * Math.sin(ang)).toFloat()
-                    if (i == 0) sPath.moveTo(px, py) else sPath.lineTo(px, py)
-                }
-                sPath.close()
-                drawPath(path = sPath, color = dot.centerColor)
-                drawPath(path = sPath, color = dot.glowColor, style = Stroke(width = with(density) { 1.4.dp.toPx() }))
-                drawCircle(color = Color(0xFF1E1E24), radius = coreRadiusPx * 0.45f, center = centerOffset)
-            }
-            com.example.model.DotStyle.COMPASS_ROSE -> {
-                drawCircle(color = dot.glowColor.copy(alpha = 0.35f), radius = glowRadiusPx, center = centerOffset)
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 1.8f, center = centerOffset, style = Stroke(width = with(density) { 1.5.dp.toPx() }))
-                val armLen = coreRadiusPx * 2.2f * pulseScale
-                for (i in 0 until 4) {
-                    val ang = Math.toRadians((i * 90).toDouble())
-                    val endX = (cX + armLen * Math.cos(ang)).toFloat()
-                    val endY = (cY + armLen * Math.sin(ang)).toFloat()
-                    drawLine(color = dot.accentColor, start = centerOffset, end = Offset(endX, endY), strokeWidth = with(density) { 2.dp.toPx() }, cap = StrokeCap.Round)
-                }
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.7f, center = centerOffset)
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.3f, center = centerOffset)
-            }
-            com.example.model.DotStyle.PRECISION_RING -> {
-                drawCircle(
-                    color = dot.glowColor.copy(alpha = 0.22f),
-                    radius = glowRadiusPx,
-                    center = centerOffset
-                )
-                val ringR = coreRadiusPx * 1.95f * pulseScale
-                val ringStroke = with(density) { 2.dp.toPx() }
-                val arcSize = androidx.compose.ui.geometry.Size(ringR * 2f, ringR * 2f)
-                val arcTopLeft = Offset(cX - ringR, cY - ringR)
-                for (startAng in listOf(-32f, 58f, 148f, 238f)) {
-                    drawArc(
-                        color = dot.accentColor,
-                        startAngle = startAng,
-                        sweepAngle = 64f,
-                        useCenter = false,
-                        topLeft = arcTopLeft,
-                        size = arcSize,
-                        style = Stroke(width = ringStroke, cap = StrokeCap.Round)
-                    )
-                }
-                val tickInner = ringR * 0.78f
-                val tickOuter = ringR * 1.28f
-                val tickStroke = with(density) { 1.6.dp.toPx() }
-                for (i in 0 until 4) {
-                    val ang = Math.toRadians((i * 90).toDouble())
-                    drawLine(
-                        color = dot.centerColor,
-                        start = Offset((cX + tickInner * cos(ang)).toFloat(), (cY + tickInner * sin(ang)).toFloat()),
-                        end = Offset((cX + tickOuter * cos(ang)).toFloat(), (cY + tickOuter * sin(ang)).toFloat()),
-                        strokeWidth = tickStroke,
-                        cap = StrokeCap.Round
-                    )
-                }
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 0.95f, center = centerOffset)
-                drawCircle(color = Color.White, radius = coreRadiusPx * 0.42f, center = centerOffset)
-            }
-            com.example.model.DotStyle.ECLIPSE_HALO -> {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            dot.glowColor.copy(alpha = 0.55f),
-                            dot.accentColor.copy(alpha = 0.25f),
-                            Color.Transparent
-                        ),
-                        center = centerOffset,
-                        radius = glowRadiusPx * 1.35f
-                    ),
-                    radius = glowRadiusPx * 1.35f,
-                    center = centerOffset
-                )
-                drawCircle(color = dot.glowColor, radius = coreRadiusPx * 1.55f * pulseScale, center = centerOffset)
-                drawCircle(color = dot.accentColor, radius = coreRadiusPx * 1.32f * pulseScale, center = centerOffset)
-                drawCircle(color = dot.centerColor, radius = coreRadiusPx * 1.0f, center = centerOffset)
-                drawCircle(
-                    color = dot.accentColor,
-                    radius = coreRadiusPx * 0.28f,
-                    center = Offset(cX - coreRadiusPx * 0.34f, cY - coreRadiusPx * 0.34f)
-                )
-            }
-            }
+            drawThemedDot(
+                dot = dot,
+                center = centerOffset,
+                coreRadiusPx = coreRadiusPx,
+                glowRadiusPx = glowRadiusPx,
+                pulseScale = pulseScale,
+                spinDeg = rotationDeg,
+                density = density
+            )
         }
     }
 }

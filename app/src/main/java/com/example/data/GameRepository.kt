@@ -57,6 +57,12 @@ class GameRepository(context: Context) {
     )
     val unlockedDotIds: StateFlow<Set<String>> = _unlockedDotIds.asStateFlow()
 
+    private val _trialSkinExpiries = MutableStateFlow(loadTrialMap(KEY_TRIAL_SKINS))
+    val trialSkinExpiries: StateFlow<Map<String, Long>> = _trialSkinExpiries.asStateFlow()
+
+    private val _trialDotExpiries = MutableStateFlow(loadTrialMap(KEY_TRIAL_DOTS))
+    val trialDotExpiries: StateFlow<Map<String, Long>> = _trialDotExpiries.asStateFlow()
+
     private val _soundEnabled = MutableStateFlow(prefs.getBoolean(KEY_SOUND_ENABLED, true))
     val soundEnabled: StateFlow<Boolean> = _soundEnabled.asStateFlow()
 
@@ -118,6 +124,7 @@ class GameRepository(context: Context) {
 
     init {
         checkDailyAndWeeklyResets()
+        pruneExpiredTrials()
     }
 
     private fun getTodayDateKey(): String {
@@ -257,6 +264,7 @@ class GameRepository(context: Context) {
 
     fun performScheduledResetCheck() {
         checkDailyAndWeeklyResets()
+        pruneExpiredTrials()
     }
 
     fun resetGameStats() {
@@ -363,6 +371,77 @@ class GameRepository(context: Context) {
         _equippedDotId.value = dotId
     }
 
+    fun grantSkinTrial(skinId: String, durationMs: Long = TRIAL_DURATION_MS) {
+        val now = System.currentTimeMillis()
+        val updated = _trialSkinExpiries.value.filterValues { it > now }.toMutableMap()
+        updated[skinId] = now + durationMs
+        saveTrialMap(KEY_TRIAL_SKINS, updated)
+        _trialSkinExpiries.value = updated
+    }
+
+    fun grantDotTrial(dotId: String, durationMs: Long = TRIAL_DURATION_MS) {
+        val now = System.currentTimeMillis()
+        val updated = _trialDotExpiries.value.filterValues { it > now }.toMutableMap()
+        updated[dotId] = now + durationMs
+        saveTrialMap(KEY_TRIAL_DOTS, updated)
+        _trialDotExpiries.value = updated
+    }
+
+    fun isSkinTrialActive(skinId: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val expiry = _trialSkinExpiries.value[skinId] ?: return false
+        return expiry > nowMs
+    }
+
+    fun isDotTrialActive(dotId: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val expiry = _trialDotExpiries.value[dotId] ?: return false
+        return expiry > nowMs
+    }
+
+    private fun pruneExpiredTrials() {
+        val now = System.currentTimeMillis()
+        val activeSkins = _trialSkinExpiries.value.filterValues { it > now }
+        if (activeSkins.size != _trialSkinExpiries.value.size) {
+            saveTrialMap(KEY_TRIAL_SKINS, activeSkins)
+            _trialSkinExpiries.value = activeSkins
+        }
+        val activeDots = _trialDotExpiries.value.filterValues { it > now }
+        if (activeDots.size != _trialDotExpiries.value.size) {
+            saveTrialMap(KEY_TRIAL_DOTS, activeDots)
+            _trialDotExpiries.value = activeDots
+        }
+        // Fallback to Classic if an equipped trial skin/dot expired and isn't owned
+        val currentSkin = _equippedSkinId.value
+        if (!_unlockedSkinIds.value.contains(currentSkin) && !activeSkins.containsKey(currentSkin)) {
+            equipSkin("skin_classic")
+        }
+        val currentDot = _equippedDotId.value
+        if (!_unlockedDotIds.value.contains(currentDot) && !activeDots.containsKey(currentDot)) {
+            equipDot("dot_classic")
+        }
+    }
+
+    private fun loadTrialMap(key: String): Map<String, Long> {
+        val raw = prefs.getString(key, "") ?: ""
+        if (raw.isBlank()) return emptyMap()
+        val result = mutableMapOf<String, Long>()
+        raw.split(",").forEach { entry ->
+            val sep = entry.indexOf(':')
+            if (sep > 0) {
+                val id = entry.substring(0, sep)
+                val expiry = entry.substring(sep + 1).toLongOrNull()
+                if (id.isNotBlank() && expiry != null) {
+                    result[id] = expiry
+                }
+            }
+        }
+        return result
+    }
+
+    private fun saveTrialMap(key: String, map: Map<String, Long>) {
+        val encoded = map.entries.joinToString(",") { "${it.key}:${it.value}" }
+        prefs.edit().putString(key, encoded).apply()
+    }
+
     fun addXp(amount: Int) {
         val newXp = _totalXp.value + amount
         prefs.edit().putInt(KEY_TOTAL_XP, newXp).apply()
@@ -460,5 +539,8 @@ class GameRepository(context: Context) {
         private const val KEY_CLAIMED_PERM_MISSIONS = "claimed_permanent_missions"
         private const val KEY_CLAIMED_DAILY_MISSIONS = "claimed_daily_missions"
         private const val KEY_CLAIMED_WEEKLY_MISSIONS = "claimed_weekly_missions"
+        private const val KEY_TRIAL_SKINS = "trial_skin_expiries_v1"
+        private const val KEY_TRIAL_DOTS = "trial_dot_expiries_v1"
+        const val TRIAL_DURATION_MS = 24L * 60L * 60L * 1000L
     }
 }
