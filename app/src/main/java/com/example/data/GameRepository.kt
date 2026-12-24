@@ -288,18 +288,12 @@ class GameRepository(context: Context) {
     }
 
     fun deductCoins(amount: Int): Boolean {
-        if (_coins.value >= amount) {
-            val newCoins = _coins.value - amount
-            val newSpent = _coinsSpent.value + amount
-            prefs.edit()
-                .putInt(KEY_COINS, newCoins)
-                .putInt(KEY_COINS_SPENT, newSpent)
-                .apply()
-            _coins.value = newCoins
-            _coinsSpent.value = newSpent
-            return true
-        }
-        return false
+        val newSpent = _coinsSpent.value + amount
+        prefs.edit()
+            .putInt(KEY_COINS_SPENT, newSpent)
+            .apply()
+        _coinsSpent.value = newSpent
+        return true
     }
 
     fun recordReactionTime(timeMs: Long) {

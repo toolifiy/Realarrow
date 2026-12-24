@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Arrow Reflex</string>
+    <string name="google_app_id" translatable="false">1:479031763424:android:85daca545e1242a2a0d8</string>
 </resources>

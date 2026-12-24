@@ -2,9 +2,10 @@ package com.example.ui.screens
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,23 +13,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -53,10 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -69,21 +68,19 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import com.example.model.ArrowSkin
+import com.example.model.DotSkin
 import com.example.ui.components.ArrowGameCanvas
 import com.example.ui.components.VibrantGoldenCoin
-import com.example.ui.components.InternetRequiredOverlay
-import com.example.util.NetworkObserver
-import androidx.compose.ui.platform.LocalContext
+import com.example.util.FormatUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import java.util.Locale
-import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun GameScreen(
     skin: ArrowSkin,
-    dotSkin: com.example.model.DotSkin,
+    dotSkin: DotSkin,
     coins: Int,
     hearts: Int,
     isArrowVisible: Boolean,
@@ -104,32 +101,20 @@ fun GameScreen(
     onBackToHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val view = LocalView.current
     var liveElapsedMs by remember { mutableLongStateOf(0L) }
     var showExitConfirmation by remember { mutableStateOf(false) }
-    var isTimeout by remember { mutableStateOf(false) }
-    var timerResetTrigger by remember { mutableStateOf(0) }
 
-    // Fast real-time live timer loop ticking every ~16ms while the arrow is waiting for tap
-    LaunchedEffect(isArrowVisible, timerResetTrigger) {
+    // Timer loop for the active live reaction display
+    LaunchedEffect(isArrowVisible) {
         if (isArrowVisible) {
-            isTimeout = false
-            val startTime = System.currentTimeMillis()
-            onArrowSpawned() // Triggers sound beep on arrow spawn!
+            val start = System.currentTimeMillis()
             while (isActive) {
-                val elapsed = System.currentTimeMillis() - startTime
-                if (elapsed >= 10000L) {
-                    liveElapsedMs = 10000L
-                    isTimeout = true
-                    break
-                }
-                liveElapsedMs = elapsed.coerceAtLeast(0L)
+                liveElapsedMs = System.currentTimeMillis() - start
                 delay(16L)
             }
         } else {
             liveElapsedMs = 0L
-            isTimeout = false
         }
     }
 
@@ -151,94 +136,89 @@ fun GameScreen(
     ) {
         val isCompactScreen = maxHeight < 640.dp
 
-        // 1. TOP HEADER BAR: Perfectly adaptive Column layout to prevent overlap on any device size!
+        // 1. TOP HEADER BAR
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = if (isCompactScreen) 6.dp else 12.dp)
+                .padding(horizontal = 16.dp, vertical = if (isCompactScreen) 6.dp else 12.dp)
                 .zIndex(10f)
         ) {
-            // Tier 1 Row: Back Button and Status Badges
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Left: Back button
+                // Back button (triggers Exit confirmation popup)
                 IconButton(
-                    onClick = {
-                        if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        showExitConfirmation = true
-                    },
+                    onClick = { showExitConfirmation = true },
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .testTag("back_to_home_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back to Home",
-                        tint = Color(0xFF111111),
-                        modifier = Modifier.size(28.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF111111)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back to Home",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
 
-                // Right: Hearts and Coins Badges Side-By-Side (halka dark curved boxes)
+                // Infinite Lives & Coins Display
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Infinite Lives Badge (halka dark curved box)
+                    // Single Infinite Lives Badge
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF222226), // halka dark curved box
-                        shadowElevation = 0.dp
+                        color = Color(0xFF222226)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AllInclusive,
                                 contentDescription = "Infinite Lives",
                                 tint = Color(0xFFFF4081),
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "∞",
-                                fontSize = if (isCompactScreen) 14.sp else 16.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFFFF4081) // Beautiful bright pink for high contrast on dark
+                                modifier = Modifier.size(if (isCompactScreen) 18.dp else 20.dp)
                             )
                         }
                     }
 
-                    // Coins Badge (halka dark curved box)
+                    // Coins Badge
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF222226), // halka dark curved box
-                        shadowElevation = 0.dp
+                        color = Color(0xFF222226)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            VibrantGoldenCoin(size = 16.dp)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = com.example.util.FormatUtils.formatCoins(coins),
-                                fontSize = if (isCompactScreen) 13.sp else 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White // White text for contrast on dark
+                            VibrantGoldenCoin(size = 18.dp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Default.AllInclusive,
+                                contentDescription = "Infinite Coins",
+                                tint = Color(0xFFFFD54F),
+                                modifier = Modifier.size(if (isCompactScreen) 18.dp else 20.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(if (isCompactScreen) 4.dp else 10.dp))
+            Spacer(modifier = Modifier.height(if (isCompactScreen) 4.dp else 8.dp))
 
-            // Tier 2 Column: Centered Timer (Has full width, zero chance of overlap)
+            // Centered Live Reaction Timer
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth()
@@ -247,23 +227,23 @@ fun GameScreen(
                     text = "REACTION TIME",
                     fontSize = if (isCompactScreen) 10.sp else 11.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
+                    letterSpacing = 1.5.sp,
                     color = Color(0xFF888888)
                 )
 
-                val displayMs = if (isArrowVisible) liveElapsedMs else (lastReactionTimeMs ?: liveElapsedMs)
+                val displayMs = if (isArrowVisible) liveElapsedMs else (lastReactionTimeMs ?: 0L)
                 val displaySec = displayMs / 1000f
 
                 Text(
                     text = String.format(Locale.US, "%.2fs", displaySec),
-                    fontSize = if (isCompactScreen) 26.sp else 32.sp,
+                    fontSize = if (isCompactScreen) 24.sp else 30.sp,
                     fontWeight = FontWeight.Black,
-                    color = Color(0xFF111111),
-                    fontFamily = FontFamily.SansSerif
+                    fontFamily = FontFamily.SansSerif,
+                    color = Color(0xFF111111)
                 )
                 Text(
                     text = "$displayMs ms",
-                    fontSize = if (isCompactScreen) 11.sp else 13.sp,
+                    fontSize = if (isCompactScreen) 11.sp else 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF00C853)
                 )
@@ -271,7 +251,7 @@ fun GameScreen(
         }
 
         // 2. Playable Interactive Arrow Canvas
-        if (isArrowVisible && !isTimeout) {
+        if (isArrowVisible) {
             ArrowGameCanvas(
                 skin = skin,
                 dotSkin = dotSkin,
@@ -281,6 +261,7 @@ fun GameScreen(
                 alignCenter = alignCenter,
                 onArrowSpawned = { _ ->
                     liveElapsedMs = 0L
+                    onArrowSpawned()
                 },
                 onTipClicked = { reactionTimeMs, tipOffset ->
                     if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -294,9 +275,10 @@ fun GameScreen(
             )
         }
 
-        // 3. Discrete Reaction Time Details during exact 0.5s pause
+        // 3. Crisp Reaction Result Feedback (0.5s pause between arrows)
         if (showReactionOverlay && !isArrowVisible && lastReactionTimeMs != null) {
             val sec = lastReactionTimeMs / 1000f
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -306,76 +288,59 @@ fun GameScreen(
             ) {
                 Text(
                     text = "HIT!",
-                    fontSize = if (isCompactScreen) 16.sp else 18.sp,
+                    fontSize = if (isCompactScreen) 16.sp else 20.sp,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF00C853),
-                    letterSpacing = 3.sp
+                    letterSpacing = 2.sp
                 )
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = String.format(Locale.US, "%.2fs", sec),
-                    fontSize = if (isCompactScreen) 44.sp else 54.sp,
+                    fontSize = if (isCompactScreen) 42.sp else 52.sp,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF111111)
                 )
                 Text(
                     text = "$lastReactionTimeMs ms",
-                    fontSize = if (isCompactScreen) 18.sp else 22.sp,
+                    fontSize = if (isCompactScreen) 16.sp else 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF00C853)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // +1 Coin Badge
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFE8F5E9))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         VibrantGoldenCoin(size = if (isCompactScreen) 18.dp else 22.dp)
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "+1 COIN",
-                            fontSize = if (isCompactScreen) 13.sp else 15.sp,
+                            fontSize = if (isCompactScreen) 12.sp else 14.sp,
                             fontWeight = FontWeight.Black,
-                            letterSpacing = 0.5.sp,
                             color = Color(0xFF2E7D32)
                         )
                     }
 
-                    // +5 XP Badge
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFFFF8E1))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Star,
                             contentDescription = null,
-                            tint = Color(0xFFD4AF37),
-                            modifier = Modifier.size(if (isCompactScreen) 16.dp else 19.dp)
+                            tint = Color(0xFFFFB300),
+                            modifier = Modifier.size(if (isCompactScreen) 18.dp else 22.dp)
                         )
-                        Spacer(modifier = Modifier.width(3.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "+5 XP",
-                            fontSize = if (isCompactScreen) 13.sp else 15.sp,
+                            fontSize = if (isCompactScreen) 12.sp else 14.sp,
                             fontWeight = FontWeight.Black,
-                            letterSpacing = 0.5.sp,
-                            color = Color(0xFFB8860B)
+                            color = Color(0xFFF57F17)
                         )
                     }
                 }
             }
         }
 
-        // 3b. Discrete Broken Heart ONLY (No text, pure big broken heart for 0.5s on bad touch)
+        // 3b. Broken Heart Overlay (shown on miss)
         if (showBrokenHeartOverlay && !isArrowVisible) {
             Box(
                 modifier = Modifier
@@ -385,25 +350,24 @@ fun GameScreen(
             ) {
                 Text(
                     text = "💔",
-                    fontSize = if (isCompactScreen) 72.sp else 92.sp,
-                    textAlign = TextAlign.Center
+                    fontSize = if (isCompactScreen) 72.sp else 92.sp
                 )
             }
         }
 
-        // 4. Bottom Instruction: "TAP THE ARROW TIP!"
-        if (isArrowVisible) {
+        // 4. Bottom Instruction Text
+        if (isArrowVisible && !showOutPopup) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(bottom = if (isCompactScreen) 16.dp else 30.dp)
+                    .padding(bottom = if (isCompactScreen) 12.dp else 24.dp)
                     .zIndex(2f),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "TAP THE ARROW TIP!",
-                    fontSize = if (isCompactScreen) 14.sp else 16.sp,
+                    fontSize = if (isCompactScreen) 13.sp else 15.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 1.5.sp,
                     color = Color(0xFF111111),
@@ -412,20 +376,19 @@ fun GameScreen(
                 )
             }
         }
-        // ==========================================
-        // 5. OUT OF HEARTS 1.3-SECOND COUNTDOWN OVERLAY
-        // ==========================================
+
+        // 5. OUT OF HEARTS 3-SECOND SUPPORT & RESTART POPUP
         if (showOutPopup) {
-            var countdownValue by remember { mutableFloatStateOf(1.3f) }
-            var animatedScale by remember { mutableFloatStateOf(0.8f) }
+            val totalCountdownSeconds = 3.0f
+            var countdownValue by remember { mutableFloatStateOf(totalCountdownSeconds) }
+            var animatedScale by remember { mutableFloatStateOf(0.85f) }
             var animatedAlpha by remember { mutableFloatStateOf(0f) }
 
             LaunchedEffect(Unit) {
-                // Animate entry scale and alpha
-                val animDuration = 250f
+                val animDuration = 220f
                 val animStart = System.currentTimeMillis()
                 launch {
-                    while (true) {
+                    while (isActive) {
                         val elapsed = System.currentTimeMillis() - animStart
                         if (elapsed >= animDuration) {
                             animatedScale = 1.0f
@@ -433,29 +396,32 @@ fun GameScreen(
                             break
                         }
                         val progress = elapsed / animDuration
-                        animatedScale = 0.8f + 0.2f * progress
+                        animatedScale = 0.85f + 0.15f * progress
                         animatedAlpha = progress
                         delay(16L)
                     }
                 }
 
-                // Core countdown loop
                 val startTime = System.currentTimeMillis()
-                while (countdownValue > 0f) {
+                while (countdownValue > 0f && isActive) {
                     delay(16L)
                     val passed = (System.currentTimeMillis() - startTime) / 1000f
-                    countdownValue = (1.3f - passed).coerceAtLeast(0f)
+                    countdownValue = (totalCountdownSeconds - passed).coerceAtLeast(0f)
                 }
-                // When 1.3s completes -> Automatically restart game immediately
-                onRestartAfterOut()
+                if (isActive) {
+                    onRestartAfterOut()
+                }
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0x4D000000).copy(alpha = animatedAlpha * 0.3f)) // Light dark background (not very dark, just slightly dark!)
+                    .background(Color(0x88000000).copy(alpha = animatedAlpha * 0.6f))
                     .zIndex(100f)
-                    .clickable(enabled = false) {}, // absorb clicks
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {},
                 contentAlignment = Alignment.Center
             ) {
                 Card(
@@ -463,7 +429,8 @@ fun GameScreen(
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     elevation = CardDefaults.cardElevation(defaultElevation = 16.dp),
                     modifier = Modifier
-                        .fillMaxWidth(0.85f)
+                        .fillMaxWidth(0.92f)
+                        .widthIn(max = 380.dp)
                         .padding(16.dp)
                         .graphicsLayer(
                             scaleX = animatedScale,
@@ -475,190 +442,72 @@ fun GameScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(26.dp),
+                            .verticalScroll(rememberScrollState())
+                            .padding(if (isCompactScreen) 18.dp else 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "YOU ARE OUT!",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 2.sp,
-                            color = Color(0xFFFF1744)
-                        )
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        // Heart & Sweeping Circle Progress Arc
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(140.dp)
-                        ) {
-                            Canvas(modifier = Modifier.size(130.dp)) {
-                                // Background circle ring
-                                drawCircle(
-                                    color = Color(0x1FFF1744),
-                                    style = Stroke(width = 6.dp.toPx())
-                                )
-                                // Active Sweeping progress line from Left (180 degrees) clockwise
-                                val sweep = 360f * ((1.3f - countdownValue) / 1.3f)
-                                drawArc(
-                                    color = Color(0xFFFF1744),
-                                    startAngle = 180f,
-                                    sweepAngle = sweep,
-                                    useCenter = false,
-                                    style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-                                )
-                            }
-
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                // Broken heart icon
-                                Text(
-                                    text = "💔",
-                                    fontSize = 44.sp,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = String.format(Locale.US, "%.1fs", countdownValue),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color(0xFFFF1744)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        Text(
-                            text = "Oops! You missed the tip or touched the tail.",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF666666),
-                            textAlign = TextAlign.Center
-                        )
-
-                        Text(
-                            text = "Restarting in a moment...",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF888888),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // 7. Beautiful Non-Popup Timeout Warning Screen (Black Theme)
-        if (isTimeout) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xCC111111)) // Dim black overlay
-                    .zIndex(20f)
-                    .clickable(enabled = false) {}, // Swallow clicks to prevent miss clicks behind
-                contentAlignment = Alignment.Center
-            ) {
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1C1E)), // Deep black surface
-                    border = BorderStroke(2.dp, Color(0xFF3A3A3C)), // Sleek dark border
-                    elevation = CardDefaults.cardElevation(defaultElevation = 16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth(0.9f)
-                        .widthIn(max = 420.dp)
-                        .padding(16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // Warning Clock Icon
-                        Text(
-                            text = "⏱️",
-                            fontSize = 48.sp,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-
-                        Text(
-                            text = "TOUCH UNDER 10 SECONDS!",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.sp,
-                            color = Color.White, // High contrast crisp white
-                            textAlign = TextAlign.Center
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Text(
-                            text = "Instructions / नियम:",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFCCCCCC),
-                            modifier = Modifier.align(Alignment.Start)
+                            text = "💔",
+                            fontSize = if (isCompactScreen) 40.sp else 52.sp
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        // Styled instructional text
                         Text(
-                            text = "• Click on the active glowing target dot as fast as possible!\n" +
-                                   "• If you take more than 10 seconds, the target locks up.\n" +
-                                   "• Fast reactions reward you with more coins.\n" +
-                                   "• Click the 'RESTART TIMER' button below to continue.",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFFAAAAAA),
-                            lineHeight = 18.sp,
-                            textAlign = TextAlign.Start,
-                            modifier = Modifier.align(Alignment.Start)
+                            text = "YOU ARE OUT!",
+                            fontSize = if (isCompactScreen) 18.sp else 22.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.5.sp,
+                            color = Color(0xFFE53935)
                         )
 
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                        // Black & Pure White / Gold Accent Restart Button
+                        Text(
+                            text = "You missed the arrow tip! Stay sharp and try again.",
+                            fontSize = if (isCompactScreen) 13.sp else 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF555555),
+                            textAlign = TextAlign.Center,
+                            lineHeight = 20.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color(0xFFF3F3F5)
+                        ) {
+                            Text(
+                                text = String.format(Locale.US, "⏱️ Restarting in %.1fs", countdownValue),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF333333),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
                         Button(
-                            onClick = {
-                                if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                // Reset timeout state and restart timer
-                                timerResetTrigger++
-                                isTimeout = false
-                            },
-                            shape = RoundedCornerShape(16.dp),
+                            onClick = { onRestartAfterOut() },
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White, // Crisp white button on black card
-                                contentColor = Color.Black
+                                containerColor = Color(0xFF111111),
+                                contentColor = Color.White
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
-                                .testTag("timeout_restart_button")
+                                .height(48.dp)
+                                .testTag("out_popup_ok_button")
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.Black,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "RESTART TIMER",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 1.sp,
-                                    color = Color.Black
-                                )
-                            }
+                            Text(
+                                text = "OK / RESTART NOW",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.sp
+                            )
                         }
                     }
                 }
@@ -685,19 +534,17 @@ fun ExitGameConfirmationDialog(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
-                .background(Color(0x99000000)) // Gorgeous dim background for contrast
-                .padding(24.dp),
+                .background(Color(0x99000000))
+                .padding(horizontal = 36.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center
         ) {
             Card(
-                shape = RoundedCornerShape(32.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(2.dp, Color(0xFF111111)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 24.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 16.dp),
                 modifier = Modifier
-                    .fillMaxWidth(0.95f)
-                    .widthIn(max = 460.dp)
-                    .graphicsLayer(scaleX = 1.12f, scaleY = 1.12f) // Visually 25% larger!
+                    .fillMaxWidth()
+                    .widthIn(max = 290.dp)
                     .testTag("exit_confirmation_dialog")
             ) {
                 Column(
@@ -708,74 +555,69 @@ fun ExitGameConfirmationDialog(
                 ) {
                     Text(
                         text = "EXIT GAME?",
-                        fontSize = 22.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 2.5.sp,
+                        letterSpacing = 1.5.sp,
                         color = Color(0xFF111111)
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = "Do you want to return to the home screen?",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF555555),
+                        text = "Are you sure you want to go back to the home screen?",
+                        fontSize = 13.sp,
+                        color = Color(0xFF666666),
                         textAlign = TextAlign.Center,
-                        lineHeight = 20.sp
+                        lineHeight = 19.sp
                     )
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Resume Button
                         OutlinedButton(
                             onClick = onResume,
-                            shape = RoundedCornerShape(18.dp),
-                            border = BorderStroke(2.dp, Color(0xFF111111)),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.5.dp, Color(0xFF111111)),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = Color.White,
                                 contentColor = Color(0xFF111111)
                             ),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier
-                                .weight(1f)
-                                .height(62.dp)
+                                .fillMaxWidth()
+                                .height(48.dp)
                         ) {
                             Text(
                                 text = "RESUME",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = 0.5.sp,
-                                maxLines = 1,
-                                color = Color(0xFF111111)
+                                letterSpacing = 0.8.sp,
+                                maxLines = 1
                             )
                         }
 
-                        // Exit Button
                         Button(
                             onClick = onExit,
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF111111),
                                 contentColor = Color.White
                             ),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier
-                                .weight(1f)
-                                .height(62.dp)
+                                .fillMaxWidth()
+                                .height(48.dp)
                         ) {
                             Text(
                                 text = "EXIT",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = 0.5.sp,
-                                maxLines = 1,
-                                color = Color.White
+                                letterSpacing = 0.8.sp,
+                                maxLines = 1
                             )
                         }
                     }

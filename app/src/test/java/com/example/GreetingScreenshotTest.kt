@@ -27,9 +27,27 @@ class GreetingScreenshotTest {
       MyApplicationTheme {
         HomeScreen(
           coins = 12,
+          hearts = 5,
           bestTimeMs = 380L,
           totalHits = 42,
           equippedSkin = ArrowSkinCatalog.CLASSIC,
+          equippedDot = com.example.model.DotSkinCatalog.CLASSIC,
+          soundEnabled = true,
+          hapticEnabled = true,
+          showArrow = true,
+          showDot = true,
+          alignCenter = false,
+          totalXp = 250,
+          gamesPlayed = 5,
+          unlockedSkinIds = setOf("classic"),
+          unlockedDotIds = setOf("classic_dot"),
+          claimedMissions = emptySet(),
+          onSoundToggle = {},
+          onHapticToggle = {},
+          onShowArrowToggle = {},
+          onShowDotToggle = {},
+          onAlignCenterToggle = {},
+          onResetStats = {},
           onStartGame = {},
           onOpenShop = {}
         )

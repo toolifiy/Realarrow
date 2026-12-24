@@ -218,7 +218,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (unlockedSkinIds.value.contains(skin.id)) {
             repository.equipSkin(skin.id)
             soundManager.playSkinSelectSound()
-            _uiState.value = _uiState.value.copy(message = "Equipped ${skin.name}!")
             return
         }
 
@@ -226,7 +225,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             repository.unlockSkin(skin.id)
             repository.equipSkin(skin.id)
             soundManager.playSkinSelectSound()
-            _uiState.value = _uiState.value.copy(message = "Unlocked & Equipped ${skin.name}!")
         } else {
             val needed = skin.price - coins.value
             _uiState.value = _uiState.value.copy(message = "Need $needed more coins to unlock!")
@@ -237,8 +235,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (unlockedSkinIds.value.contains(skinId)) {
             repository.equipSkin(skinId)
             soundManager.playSkinSelectSound()
-            val skin = ArrowSkinCatalog.getSkinById(skinId)
-            _uiState.value = _uiState.value.copy(message = "Equipped ${skin.name}!")
         }
     }
 
@@ -246,7 +242,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (unlockedDotIds.value.contains(dot.id)) {
             repository.equipDot(dot.id)
             soundManager.playSkinSelectSound()
-            _uiState.value = _uiState.value.copy(message = "Equipped ${dot.name}!")
             return
         }
 
@@ -254,7 +249,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             repository.unlockDot(dot.id)
             repository.equipDot(dot.id)
             soundManager.playSkinSelectSound()
-            _uiState.value = _uiState.value.copy(message = "Unlocked & Equipped ${dot.name}!")
         } else {
             val needed = dot.price - coins.value
             _uiState.value = _uiState.value.copy(message = "Need $needed more coins to unlock!")
@@ -265,8 +259,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (unlockedDotIds.value.contains(dotId)) {
             repository.equipDot(dotId)
             soundManager.playSkinSelectSound()
-            val dot = DotSkinCatalog.getSkinById(dotId)
-            _uiState.value = _uiState.value.copy(message = "Equipped ${dot.name}!")
         }
     }
 

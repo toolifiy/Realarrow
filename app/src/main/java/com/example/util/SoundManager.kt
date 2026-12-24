@@ -157,7 +157,7 @@ class SoundManager(private val context: Context) {
             val freq = 1500.0 + (700.0 * p) // 1500Hz -> 2200Hz soft micro-chirp
             val wave = Math.sin(2.0 * Math.PI * freq * t)
             val sample = wave * attack * decay * 0.32
-            skinSelectBuffer[i] = (sample.coerceIn(-1.0, 1.0) * 32767).toInt().coerceIn(-32768, 32767).toShort()
+            skinSelectBuffer[i] = (sample * 32767).toInt().coerceIn(-32768, 32767).toShort()
         }
     }
 

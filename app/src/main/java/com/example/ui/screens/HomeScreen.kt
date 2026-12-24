@@ -7,8 +7,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,15 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,33 +41,27 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.filled.Star
+import com.example.model.ArrowMission
 import com.example.model.ArrowSkin
 import com.example.model.DotSkin
 import com.example.model.GameStats
-import com.example.model.ArrowMission
 import com.example.ui.components.SettingsDialog
-import com.example.ui.components.MissionsDialog
 import com.example.ui.components.VibrantGoldenCoin
-import com.example.ui.components.InternetRequiredOverlay
-import com.example.util.NetworkObserver
-import androidx.compose.ui.platform.LocalContext
-import java.util.Locale
+import com.example.util.FormatUtils
 
 @Composable
 fun HomeScreen(
@@ -104,10 +95,8 @@ fun HomeScreen(
     onOpenShop: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val view = LocalView.current
     var showSettingsDialog by remember { mutableStateOf(false) }
-    var showMissionsDialog by remember { mutableStateOf(false) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "home_arrow_spin")
     val rotationDeg by infiniteTransition.animateFloat(
@@ -143,24 +132,23 @@ fun HomeScreen(
             .background(Color.White)
             .testTag("home_screen")
     ) {
-        val screenHeight = maxHeight
-        val isCompactScreen = screenHeight < 640.dp
-        val previewCircleSize = if (isCompactScreen) 118.dp else 156.dp
+        val isCompactScreen = maxHeight < 640.dp
 
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .widthIn(max = 480.dp)
+                .widthIn(max = 500.dp)
                 .align(Alignment.Center)
-                .padding(horizontal = if (isCompactScreen) 16.dp else 22.dp, vertical = if (isCompactScreen) 8.dp else 14.dp),
+                .padding(
+                    horizontal = if (isCompactScreen) 16.dp else 22.dp,
+                    vertical = if (isCompactScreen) 8.dp else 14.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 1. Top Header: Title, Coins Badge and Top Right Settings Button
+            // 1. Top Header
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -169,7 +157,7 @@ fun HomeScreen(
                         text = "ARROW",
                         fontSize = if (isCompactScreen) 20.sp else 24.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 2.5.sp,
+                        letterSpacing = 2.sp,
                         color = Color(0xFF111111)
                     )
                     Text(
@@ -177,49 +165,41 @@ fun HomeScreen(
                         fontSize = if (isCompactScreen) 11.sp else 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 3.5.sp,
-                        color = Color(0xFF888888)
+                        color = Color(0xFF666666)
                     )
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Infinite Lives Badge / Chip (halka dark curved box)
+                    // Single Infinite Lives Badge
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF222226), // halka dark curved box
-                        shadowElevation = 0.dp,
+                        color = Color(0xFF222226),
                         modifier = Modifier.testTag("home_hearts_chip")
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AllInclusive,
                                 contentDescription = "Infinite Lives",
                                 tint = Color(0xFFFF4081),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "∞",
-                                fontSize = if (isCompactScreen) 15.sp else 17.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFFFF4081) // Beautiful bright pink for high contrast on dark
+                                modifier = Modifier.size(if (isCompactScreen) 18.dp else 20.dp)
                             )
                         }
                     }
 
-                    // Vibrant Golden Coins Chip (halka dark curved box)
+                    // Coins Chip (opens Shop)
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF222226), // halka dark curved box
-                        shadowElevation = 0.dp,
+                        color = Color(0xFF222226),
                         modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
                             .clickable {
-                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                                 onOpenShop()
                             }
                             .testTag("home_coins_chip")
@@ -229,103 +209,85 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             VibrantGoldenCoin(size = 18.dp)
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = com.example.util.FormatUtils.formatCoins(coins),
-                                fontSize = if (isCompactScreen) 14.sp else 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White // White text for contrast on dark
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Default.AllInclusive,
+                                contentDescription = "Infinite Coins",
+                                tint = Color(0xFFFFD54F),
+                                modifier = Modifier.size(if (isCompactScreen) 18.dp else 20.dp)
                             )
                         }
                     }
 
-                    // Settings Button in Top-Right Corner
+                    // Settings Button
                     IconButton(
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            showSettingsDialog = true
-                        },
-                        modifier = Modifier
-                            .size(if (isCompactScreen) 44.dp else 48.dp)
-                            .background(Color(0xFFF5F5F7), CircleShape)
-                            .testTag("settings_button")
+                        onClick = { showSettingsDialog = true },
+                        modifier = Modifier.testTag("settings_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = "Settings",
-                            tint = Color(0xFF222222),
-                            modifier = Modifier.size(if (isCompactScreen) 26.dp else 30.dp)
+                            tint = Color(0xFF111111),
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
             }
 
-            // Level progress fillbar (Clean White with Darker Solid Border & Gold theme)
+            // 2. Level Progress Card
             val currentLevel = totalXp / 1000
             val currentLevelXp = totalXp % 1000
-            val targetLevelXp = 1000
-            val progressFraction = if (currentLevel >= 1_000_000) 1f else (currentLevelXp.toFloat() / targetLevelXp.toFloat()).coerceIn(0f, 1f)
+            val progressFraction = if (currentLevel >= 1_000_000) 1f else (currentLevelXp / 1000f).coerceIn(0f, 1f)
 
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF222226)), // Extra dark & prominent boundary line
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F8FA)),
+                border = BorderStroke(2.dp, Color(0xFF222226)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = if (isCompactScreen) 6.dp else 10.dp)
                     .testTag("level_progress_card")
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp)
-                ) {
+                Column(modifier = Modifier.padding(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = "👑", fontSize = 18.sp)
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "👑",
-                                fontSize = 16.sp,
-                                modifier = Modifier.padding(end = 4.dp)
+                                text = if (currentLevel >= 1_000_000) {
+                                    "Lv. MAX"
+                                } else {
+                                    "Lv. ${FormatUtils.formatCoins(currentLevel)}"
+                                },
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF111111)
                             )
-                            if (currentLevel >= 1_000_000) {
-                                Text(
-                                    text = "Lv. ∞ (Infinite)",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color(0xFFD4AF37) // Metallic Gold
-                                )
-                            } else {
-                                Text(
-                                    text = "Lv. ${com.example.util.FormatUtils.formatCoins(currentLevel)}",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color(0xFFD4AF37) // Metallic Gold
-                                )
-                            }
                         }
                         Text(
                             text = if (currentLevel >= 1_000_000) {
-                                "MAX / ∞ XP"
+                                "∞ XP"
                             } else {
-                                "${com.example.util.FormatUtils.formatCoins(currentLevelXp)} / 1,000 XP"
+                                "${FormatUtils.formatCoins(currentLevelXp)} / 1,000 XP"
                             },
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF555555)
+                            color = Color(0xFF666666)
                         )
                     }
-                    
-                    Spacer(modifier = Modifier.height(10.dp))
-                    
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(10.dp)
                             .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFFE5E5EB))
+                            .background(Color(0xFFE0E0E5))
                     ) {
                         Box(
                             modifier = Modifier
@@ -333,11 +295,8 @@ fun HomeScreen(
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(5.dp))
                                 .background(
-                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                        colors = listOf(
-                                            Color(0xFFD4AF37), // Metallic Gold
-                                            Color(0xFFFFD700)  // Bright Gold
-                                        )
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFFFFB300), Color(0xFFFFE082))
                                     )
                                 )
                         )
@@ -345,164 +304,106 @@ fun HomeScreen(
                 }
             }
 
-            // 2. Middle Hero Showcase: Rotating Arrow & Record Stats
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            // 3. Center Arrow Showcase Card
+            Card(
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFAFAFC)),
+                border = BorderStroke(1.dp, Color(0x14000000)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .padding(vertical = if (isCompactScreen) 4.dp else 8.dp)
             ) {
-                Card(
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFAFAFC)),
-                    border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFEBEBEF)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = if (isCompactScreen) 6.dp else 12.dp)
+                        .fillMaxSize()
+                        .padding(if (isCompactScreen) 12.dp else 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(if (isCompactScreen) 16.dp else 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // Single Central Circular Arrow & Dot Showcase
-                        Box(
-                            modifier = Modifier
-                                .size(if (isCompactScreen) 130.dp else 160.dp)
-                                .clip(CircleShape)
-                                .background(Color.White)
-                                .border(1.2.dp, Color(0xFFEEEEF2), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SingleArrowStaticCanvas(
-                                skin = equippedSkin,
-                                angleDeg = rotationDeg,
-                                dotSkin = equippedDot,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = equippedSkin.name.uppercase(Locale.US),
-                            fontSize = if (isCompactScreen) 14.sp else 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp,
-                            color = Color(0xFF222222)
-                        )
-
-                        Text(
-                            text = "TARGET: ${equippedDot.name.uppercase(Locale.US)}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
-                            color = Color(0xFF888888)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(if (isCompactScreen) 6.dp else 10.dp))
-
-                // Stats Row (Best Time & Total Hits)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Best Record Card
+                    val showcaseSize = if (isCompactScreen) 140.dp else 185.dp
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFFAFAFC))
-                            .border(
-                                width = 1.2.dp,
-                                color = Color(0x44000000),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .padding(if (isCompactScreen) 10.dp else 12.dp),
+                        modifier = Modifier.size(showcaseSize),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                        SingleArrowStaticCanvas(
+                            skin = equippedSkin,
+                            angleDeg = rotationDeg,
+                            dotSkin = equippedDot,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = equippedSkin.name.uppercase(),
+                        fontSize = if (isCompactScreen) 14.sp else 16.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.5.sp,
+                        color = Color(0xFF111111)
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Stats Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0x14000000)),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Bolt,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFF9100),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
                                 Text(
                                     text = "BEST SPEED",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp,
-                                    color = Color(0xFF777777)
+                                    color = Color(0xFF888888),
+                                    letterSpacing = 1.sp
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = if (bestTimeMs > 0) "${bestTimeMs}ms" else "--",
+                                    fontSize = if (isCompactScreen) 16.sp else 18.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF111111)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (bestTimeMs > 0) "${bestTimeMs}ms" else "--",
-                                fontSize = if (isCompactScreen) 16.sp else 18.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFF111111)
-                            )
                         }
-                    }
 
-                    // Total Hits Card
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFFAFAFC))
-                            .border(
-                                width = 1.2.dp,
-                                color = Color(0x44000000),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .padding(if (isCompactScreen) 10.dp else 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0x14000000)),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.TrackChanges,
-                                    contentDescription = null,
-                                    tint = Color(0xFF00C853),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
                                 Text(
                                     text = "TOTAL HITS",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp,
-                                    color = Color(0xFF777777)
+                                    color = Color(0xFF888888),
+                                    letterSpacing = 1.sp
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "$totalHits",
+                                    fontSize = if (isCompactScreen) 16.sp else 18.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF111111)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "$totalHits",
-                                fontSize = if (isCompactScreen) 16.sp else 18.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFF111111)
-                            )
                         }
                     }
                 }
@@ -510,164 +411,70 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(if (isCompactScreen) 8.dp else 12.dp))
 
-            // 3. Bottom Action Buttons: START GAME (Top, Black) -> ARROW MISSIONS (Middle, White) -> ARROW SKINS SHOP (Bottom, White)
+            // 4. Bottom Action Buttons
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = if (isCompactScreen) 4.dp else 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // 1st: START GAME (Black Button on Top)
                 Button(
                     onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                         onStartGame()
                     },
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF111111)
+                        containerColor = Color(0xFF111111),
+                        contentColor = Color.White
                     ),
-                    contentPadding = PaddingValues(vertical = if (isCompactScreen) 12.dp else 15.dp),
+                    contentPadding = PaddingValues(vertical = if (isCompactScreen) 12.dp else 16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("start_game_button")
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "START GAME",
-                            fontSize = if (isCompactScreen) 14.sp else 16.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.5.sp,
-                            color = Color.White
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "START GAME",
+                        fontSize = if (isCompactScreen) 15.sp else 17.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.5.sp
+                    )
                 }
 
-                // 2nd: ARROW MISSIONS (White Button with Border, below Start Game)
                 OutlinedButton(
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        showMissionsDialog = true
-                    },
+                    onClick = onOpenShop,
                     shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(
-                        width = 1.2.dp,
-                        color = Color(0x44000000)
-                    ),
+                    border = BorderStroke(1.5.dp, Color(0xFF111111)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.White,
                         contentColor = Color(0xFF111111)
                     ),
-                    contentPadding = PaddingValues(vertical = if (isCompactScreen) 12.dp else 15.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("arrow_missions_button")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = Color(0xFFD4AF37), // Golden Star Icon
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "ARROW MISSIONS",
-                            fontSize = if (isCompactScreen) 14.sp else 16.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.5.sp,
-                            color = Color(0xFF111111)
-                        )
-                    }
-                }
-
-                // 3rd: ARROW SKINS SHOP (White Button on Bottom)
-                OutlinedButton(
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        onOpenShop()
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(
-                        width = 1.2.dp,
-                        color = Color(0x44000000)
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White,
-                        contentColor = Color(0xFF111111)
-                    ),
-                    contentPadding = PaddingValues(vertical = if (isCompactScreen) 12.dp else 15.dp),
+                    contentPadding = PaddingValues(vertical = if (isCompactScreen) 11.dp else 14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("open_shop_button")
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ShoppingBag,
-                            contentDescription = null,
-                            tint = Color(0xFF111111),
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "ARROW SKINS SHOP",
-                            fontSize = if (isCompactScreen) 14.sp else 16.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.5.sp,
-                            color = Color(0xFF111111)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.ShoppingBag,
+                        contentDescription = null,
+                        tint = Color(0xFF111111),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "ARROW SKINS SHOP",
+                        fontSize = if (isCompactScreen) 14.sp else 15.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.2.sp
+                    )
                 }
             }
         }
     }
-
-    val effectiveGameStats = gameStats ?: GameStats(
-        totalHits = totalHits,
-        bestTimeMs = bestTimeMs,
-        skinsSize = unlockedSkinIds.size,
-        dotsSize = unlockedDotIds.size,
-        coins = coins,
-        coinsSpent = coinsSpent,
-        gamesPlayed = gamesPlayed,
-        currentLevel = totalXp / 1000,
-        dailyHits = 0,
-        dailyGames = 0,
-        dailyBestTimeMs = 0L,
-        dailyCoinsEarned = 0,
-        weeklyHits = 0,
-        weeklyGames = 0,
-        weeklyBestTimeMs = 0L,
-        weeklyCoinsEarned = 0
-    )
-
-    MissionsDialog(
-        showDialog = showMissionsDialog,
-        onDismiss = { showMissionsDialog = false },
-        gameStats = effectiveGameStats,
-        claimedMissions = claimedMissions,
-        onClaimMission = { mission ->
-            if (onClaimMission != null) {
-                onClaimMission(mission)
-            } else {
-                onClaimMissionXp(mission.id, mission.xpReward)
-            }
-        }
-    )
 }

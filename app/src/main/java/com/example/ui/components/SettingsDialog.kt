@@ -1,7 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,43 +12,34 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.FilterCenterFocus
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.FilterCenterFocus
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,11 +62,9 @@ fun SettingsDialog(
     onShowArrowToggle: (Boolean) -> Unit,
     onShowDotToggle: (Boolean) -> Unit,
     onAlignCenterToggle: (Boolean) -> Unit,
-    onResetStats: () -> Unit,
+    onResetStats: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
-    var showResetConfirm by remember { mutableStateOf(false) }
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -84,10 +75,11 @@ fun SettingsDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Color(0x88000000))
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
@@ -96,7 +88,8 @@ fun SettingsDialog(
                 shadowElevation = 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.5.dp, Color(0x22000000), RoundedCornerShape(24.dp))
+                    .widthIn(max = 420.dp)
+                    .border(1.5.dp, Color(0xFFE5E5EA), RoundedCornerShape(24.dp))
                     .testTag("settings_dialog")
             ) {
                 Column(
@@ -116,12 +109,12 @@ fun SettingsDialog(
                                 imageVector = Icons.Default.GraphicEq,
                                 contentDescription = null,
                                 tint = Color(0xFF111111),
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "SETTINGS",
-                                fontSize = 20.sp,
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 1.5.sp,
                                 color = Color(0xFF111111)
@@ -132,74 +125,74 @@ fun SettingsDialog(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .size(36.dp)
-                                .background(Color(0xFFF0F0F4), CircleShape)
+                                .background(Color(0xFFF2F2F7), CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = Color(0xFF111111), // Bold Solid Black
-                                modifier = Modifier.size(20.dp)
+                                tint = Color(0xFF111111),
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // 1. Single Click Sound Toggle (Merged option with tick/checkmark)
+                    // Sound Toggle Card
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFAFAFC)),
-                        border = androidx.compose.foundation.BorderStroke(1.2.dp, if (soundEnabled) Color(0xFF00C853) else Color(0x1F000000)),
-                        modifier = Modifier.fillMaxWidth()
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9FB)),
+                        border = BorderStroke(
+                            1.dp,
+                            if (soundEnabled) Color(0xFF00C853).copy(alpha = 0.4f) else Color(0xFFE5E5EA)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSoundToggle(!soundEnabled) }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.VolumeUp,
                                     contentDescription = null,
-                                    tint = if (soundEnabled) Color(0xFF00C853) else Color(0xFF999999),
-                                    modifier = Modifier.size(24.dp)
+                                    tint = if (soundEnabled) Color(0xFF00C853) else Color(0xFF888888),
+                                    modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = "Click Sound",
-                                            fontSize = 15.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color(0xFF111111)
                                         )
                                         if (soundEnabled) {
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = Color(0xFFE8F5E9),
-                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00C853))
-                                            ) {
-                                                Text(
-                                                    text = "✓",
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Black,
-                                                    color = Color(0xFF00C853),
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                                )
-                                            }
+                                            Text(
+                                                text = "✓",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color(0xFF00C853)
+                                            )
                                         }
                                     }
                                     Text(
-                                        text = if (soundEnabled) "ON (Arrow hit sound only)" else "OFF (Silent)",
+                                        text = if (soundEnabled) "Audio feedback ON" else "Audio muted",
                                         fontSize = 11.sp,
                                         color = Color(0xFF777777)
                                     )
                                 }
                             }
-
                             Switch(
                                 checked = soundEnabled,
                                 onCheckedChange = onSoundToggle,
@@ -212,153 +205,174 @@ fun SettingsDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // 2. Show Arrow Toggle
+                    // Show Arrow Guide Toggle Card
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFAFAFC)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x1F000000)),
-                        modifier = Modifier.fillMaxWidth()
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9FB)),
+                        border = BorderStroke(
+                            1.dp,
+                            if (showArrow) Color(0xFF2196F3).copy(alpha = 0.4f) else Color(0xFFE5E5EA)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onShowArrowToggle(!showArrow) }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Navigation,
                                     contentDescription = null,
-                                    tint = if (showArrow) Color(0xFF2979FF) else Color(0xFF999999),
+                                    tint = if (showArrow) Color(0xFF2196F3) else Color(0xFF888888),
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
                                         text = "Show Arrow Guide",
-                                        fontSize = 15.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF111111)
                                     )
                                     Text(
-                                        text = if (showArrow) "ON (Arrow shown)" else "OFF (Dot only)",
+                                        text = if (showArrow) "Full arrow visible" else "Only target tip dot",
                                         fontSize = 11.sp,
-                                        color = Color(0xFF888888)
+                                        color = Color(0xFF777777)
                                     )
                                 }
                             }
-
                             Switch(
                                 checked = showArrow,
                                 onCheckedChange = onShowArrowToggle,
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
-                                    checkedTrackColor = Color(0xFF2979FF)
+                                    checkedTrackColor = Color(0xFF2196F3)
                                 ),
                                 modifier = Modifier.testTag("switch_show_arrow")
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // 4. Show Dot Toggle
+                    // Show Target Dot Toggle Card
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFAFAFC)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x1F000000)),
-                        modifier = Modifier.fillMaxWidth()
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9FB)),
+                        border = BorderStroke(
+                            1.dp,
+                            if (showDot) Color(0xFF9C27B0).copy(alpha = 0.4f) else Color(0xFFE5E5EA)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onShowDotToggle(!showDot) }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Circle,
                                     contentDescription = null,
-                                    tint = if (showDot) Color(0xFFE040FB) else Color(0xFF999999),
-                                    modifier = Modifier.size(22.dp)
+                                    tint = if (showDot) Color(0xFF9C27B0) else Color(0xFF888888),
+                                    modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
                                         text = "Show Target Dot",
-                                        fontSize = 15.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF111111)
                                     )
                                     Text(
-                                        text = if (showDot) "ON (Skin dot shown)" else "OFF (Arrow only)",
+                                        text = if (showDot) "Target dot skin shown" else "Arrow tip only",
                                         fontSize = 11.sp,
-                                        color = Color(0xFF888888)
+                                        color = Color(0xFF777777)
                                     )
                                 }
                             }
-
                             Switch(
                                 checked = showDot,
                                 onCheckedChange = onShowDotToggle,
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
-                                    checkedTrackColor = Color(0xFFE040FB)
+                                    checkedTrackColor = Color(0xFF9C27B0)
                                 ),
                                 modifier = Modifier.testTag("switch_show_dot")
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // 5. Align Arrow to Center Toggle
+                    // Align to Center Toggle Card
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFAFAFC)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x1F000000)),
-                        modifier = Modifier.fillMaxWidth()
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9FB)),
+                        border = BorderStroke(
+                            1.dp,
+                            if (alignCenter) Color(0xFF009688).copy(alpha = 0.4f) else Color(0xFFE5E5EA)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onAlignCenterToggle(!alignCenter) }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.FilterCenterFocus,
                                     contentDescription = null,
-                                    tint = if (alignCenter) Color(0xFF00E5FF) else Color(0xFF999999),
+                                    tint = if (alignCenter) Color(0xFF009688) else Color(0xFF888888),
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
                                         text = "Align to Center",
-                                        fontSize = 15.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF111111)
                                     )
                                     Text(
-                                        text = if (alignCenter) "Center-aligned rotation" else "Random spawn points",
+                                        text = if (alignCenter) "Centered arrow" else "Random positions",
                                         fontSize = 11.sp,
-                                        color = Color(0xFF888888)
+                                        color = Color(0xFF777777)
                                     )
                                 }
                             }
-
                             Switch(
                                 checked = alignCenter,
                                 onCheckedChange = onAlignCenterToggle,
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
-                                    checkedTrackColor = Color(0xFF00E5FF)
+                                    checkedTrackColor = Color(0xFF009688)
                                 ),
                                 modifier = Modifier.testTag("switch_align_center")
                             )
@@ -367,78 +381,7 @@ fun SettingsDialog(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    // 6. Reset Stats
-                    if (showResetConfirm) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFFFFF0F0), RoundedCornerShape(14.dp))
-                                .border(1.dp, Color(0xFFFFCDD2), RoundedCornerShape(14.dp))
-                                .padding(14.dp)
-                        ) {
-                            Text(
-                                text = "Reset Hits, Best Speed & XP?",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFD32F2F)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "This only resets your reaction records, target hits, and XP. Your Coins, Hearts, and Unlocked Skins remain 100% safe and permanent.",
-                                fontSize = 11.sp,
-                                color = Color(0xFF666666),
-                                lineHeight = 15.sp
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = { showResetConfirm = false },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("Cancel", fontSize = 12.sp, color = Color(0xFF444444))
-                                }
-                                Button(
-                                    onClick = {
-                                        onResetStats()
-                                        showResetConfirm = false
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("Confirm", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = { showResetConfirm = true },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteForever,
-                                contentDescription = null,
-                                tint = Color(0xFFD32F2F),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Reset Best Speed, Hits & XP",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFD32F2F)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // App Version info
+                    // Footer Info
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -447,15 +390,14 @@ fun SettingsDialog(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = Color(0xFF999999),
+                            tint = Color(0xFF888888),
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Arrow Reflex v1.0 • Pure Reaction Game",
-                            fontSize = 11.sp,
-                            color = Color(0xFF999999),
-                            fontWeight = FontWeight.Medium
+                            fontSize = 10.sp,
+                            color = Color(0xFF888888)
                         )
                     }
                 }
